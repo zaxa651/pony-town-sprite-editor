@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pony Town Sprite Editor</title>
+
+<style>
+:root{
+  --bg:#17181d;
+  --panel:#20222a;
+  --panel2:#292c36;
+  --border:#3b3f4c;
+  --text:#e8eaf0;
+  --muted:#9da3b3;
+  --accent:#6aa8ff;
+  --ok:#8be08b;
+  --danger:#ff8080;
+  --grid:#303541;
+}
+
+*{box-sizing:border-box}
+
+html,body{
+  height:100%;
+  margin:0;
+}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font:13px Segoe UI,Arial,sans-serif;
+  overflow:hidden;
+}
+
+button,input,select{
+  font:inherit;
+}
+
+button{
+  background:var(--accent);
+  border:0;
+  border-radius:5px;
+  padding:7px 10px;
+  cursor:pointer;
+  font-weight:600;
+  color:#07111f;
+}
+
+button.secondary{
+  background:var(--panel2);
+  color:var(--text);
+  border:1px solid var(--border);
+}
+
+button.danger{
+  background:#7c3030;
+  color:white;
+}
+
+button:hover{
+  filter:brightness(1.08);
+}
+
+button:active{
+  transform:translateY(1px);
+}
+
+.app{
+  height:100%;
+  display:grid;
+  grid-template-columns:300px minmax(420px,1fr) 360px;
+}
+
+.left,
+.right{
+  background:var(--panel);
+  overflow:auto;
+  padding:12px;
+}
+
+.left{
+  border-right:1px solid var(--border);
+}
+
+.right{
+  border-left:1px solid var(--border);
+}
+
+h1{
+  font-size:15px;
+  margin:0 0 4px;
+}
+
+h2{
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:var(--accent);
+  margin:18px 0 8px;
+}
+
+.muted{
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.4;
+}
+
+.row{
+  display:flex;
+  gap:7px;
+}
+
+.row>*{
+  flex:1;
+}
+
+input,
+select{
+  width:100%;
+  background:var(--panel2);
+  border:1px solid var(--border);
+  border-radius:4px;
+  color:var(--text);
+  padding:6px 7px;
+  outline:none;
+}
+
+input:focus,
+select:focus{
+  border-color:var(--accent);
+}
+
+label{
+  display:block;
+  color:var(--muted);
+  font-size:11px;
+  margin:7px 0 3px;
+}
+
+.toolbar{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  margin:8px 0;
+}
+
+.toolbar button{
+  font-size:11px;
+}
+
+#spriteList{
+  height:calc(100vh - 330px);
+  min-height:180px;
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:5px;
+  background:#15161b;
+}
+
+.sprite{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 8px;
+  border-bottom:1px solid #292c34;
+  cursor:pointer;
+  min-height:37px;
+}
+
+.sprite:hover{
+  background:#262a34;
+}
+
+.sprite.active{
+  background:#33415a;
+}
+
+.sprite .idx{
+  color:var(--muted);
+  width:48px;
+  min-width:48px;
+  font:11px Consolas,monospace;
+}
+
+.sprite .name{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+#canvasWrap{
+  position:relative;
+  overflow:hidden;
+  background:#111319;
+  min-width:0;
+}
+
+#canvas{
+  width:100%;
+  height:100%;
+  display:block;
+  cursor:default;
+  touch-action:none;
+}
+
+#status{
+  position:absolute;
+  left:10px;
+  bottom:10px;
+  background:#101116dd;
+  border:1px solid var(--border);
+  padding:6px 8px;
+  border-radius:5px;
+  font:11px Consolas,monospace;
+  color:var(--muted);
+  pointer-events:none;
+  max-width:80%;
+}
+
+#coords{
+  position:absolute;
+  left:10px;
+  top:10px;
+  background:#101116dd;
+  border:1px solid var(--border);
+  padding:5px 8px;
+  border-radius:5px;
+  font:11px Consolas,monospace;
+  color:var(--accent);
+  pointer-events:none;
+}
+
+#zoom{
+  position:absolute;
+  right:10px;
+  top:10px;
+  background:#101116dd;
+  border:1px solid var(--border);
+  padding:5px 7px;
+  border-radius:5px;
+  color:var(--muted);
+  font:11px Consolas,monospace;
+  pointer-events:none;
+}
+
+.layer{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 7px;
+  background:var(--panel2);
+  border:1px solid var(--border);
+  border-radius:5px;
+  margin-bottom:5px;
+  cursor:pointer;
+}
+
+.layer.active{
+  border-color:var(--accent);
+}
+
+.swatch{
+  width:10px;
+  height:10px;
+  min-width:10px;
+  border-radius:2px;
+  background:#fff;
+}
+
+.props{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+}
+
+.props label{
+  margin:0;
+}
+
+.props input{
+  margin-top:3px;
+}
+
+pre{
+  white-space:pre-wrap;
+  word-break:break-word;
+  background:#111319;
+  border:1px solid var(--border);
+  border-radius:5px;
+  padding:9px;
+  max-height:280px;
+  overflow:auto;
+  font:11px/1.45 Consolas,monospace;
+}
+
+.badge{
+  display:inline-block;
+  font-size:10px;
+  padding:2px 5px;
+  border-radius:3px;
+  background:#3c4659;
+  color:#dbe5ff;
+  margin-left:4px;
+}
+
+.file{
+  margin-bottom:8px;
+}
+
+.file input{
+  font-size:11px;
+  padding:3px;
+}
+
+.help{
+  background:#1a1c22;
+  border:1px solid var(--border);
+  padding:8px;
+  border-radius:5px;
+  font-size:11px;
+  line-height:1.45;
+}
+
+.mini{
+  width:24px;
+  height:24px;
+  min-width:24px;
+  border:1px solid #3b3f4c;
+  border-radius:3px;
+  background:#15161b;
+  object-fit:contain;
+  image-rendering:pixelated;
+}
+
+.file-status{
+  margin-top:3px;
+  color:var(--muted);
+  font-size:10px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.empty{
+  color:var(--muted);
+  padding:12px;
+  text-align:center;
+  font-size:11px;
+}
+
+
+/* Game-function selector */
+.function-panel{background:#1a1c22;border:1px solid var(--border);border-radius:5px;padding:8px;margin-top:8px}
+.function-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:end;margin-bottom:6px}
+.function-list{display:flex;flex-direction:column;gap:5px;margin-top:7px}
+.function-item{position:relative;display:flex;align-items:center;gap:6px;padding:6px 7px;background:var(--panel2);border:1px solid var(--border);border-radius:5px;cursor:pointer}
+.function-item.active{border-color:var(--accent)}
+.function-item .remove{margin-left:auto;padding:3px 7px;background:#713737;color:#fff}
+.tooltip{position:fixed;z-index:10000;max-width:340px;background:#0d0e12;color:#e8eaf0;border:1px solid var(--accent);border-radius:5px;padding:7px 9px;font:11px/1.4 Segoe UI,Arial,sans-serif;box-shadow:0 8px 25px #0008;pointer-events:none;opacity:0;transition:opacity .08s}
+.tooltip.show{opacity:1}
+
+@media(max-width:1100px){
+  .app{
+    grid-template-columns:260px minmax(350px,1fr) 320px;
+  }
+}
+
+@media(max-width:850px){
+  .app{
+    grid-template-columns:220px minmax(300px,1fr) 280px;
+  }
+}
+</style>
+<link rel="stylesheet" href="editor.css">
+</head>
+
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><div><strong>SPRITE EDITOR <span style="color:var(--accent)">/ VIEWER</span></strong><small>Спрайты и палитры игры</small></div><span class="pill">ENGINE · 32 × 24 PX</span></div>
+  <div class="top-actions"><button class="secondary" id="undoBtn" title="Отменить · Ctrl+Z">↶<span class="undo-label"> Отмена</span></button><button class="secondary" id="redoBtn" title="Повторить · Ctrl+Y">↷</button></div>
+</header>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<div class="app">
+
+<section class="left">
+
+  <h1>Visual Entity Editor</h1>
+
+  <div class="muted">
+    Просмотр спрайтов и палитр.
+  </div>
+
+  <div id="sourceState" class="source-state" role="status">Подключение к спрайтам проекта…</div>
+  <details><summary>Файлы и папка проекта</summary>
+
+  <div class="file">
+    <label>generated/sprites.ts</label>
+    <input id="tsFile" type="file" accept=".ts,.txt,.js">
+    <div id="tsStatus" class="file-status">не загружен</div>
+  </div>
+
+  <div class="file">
+    <label>pony.png (sprites)</label>
+    <input id="png1File" type="file" accept="image/png,image/webp,image/jpeg">
+    <div id="png1Status" class="file-status">не загружен</div>
+  </div>
+
+  <div class="file">
+    <label>pony2.png (packed R/G/B channels)</label>
+    <input id="png2File" type="file" accept="image/png,image/webp,image/jpeg">
+    <div id="png2Status" class="file-status">не загружен</div>
+  </div>
+
+  <div class="file">
+    <label>pony2a.png (packed layer 3)</label>
+    <input id="png3File" type="file" accept="image/png,image/webp,image/jpeg">
+    <div id="png3Status" class="file-status">не загружен</div>
+  </div>
+
+  <div class="file">
+    <label>Проект целиком</label>
+    <input id="projectFiles" type="file" webkitdirectory directory multiple>
+    <div id="projectStatus" class="file-status">можно выбрать папку проекта</div>
+  </div>
+
+  </details><div class="search-head"><h2>Библиотека спрайтов</h2><span id="spriteCount"></span></div>
+
+  <input
+    id="search"
+    placeholder="bench, grass, stone, table..."
+    spellcheck="false"
+  >
+
+  <div class="toolbar">
+    <button id="allBtn">Все</button>
+    <button class="secondary" id="clearBtn">Очистить поиск</button>
+  </div>
+
+  <div id="spriteList">
+    <div class="empty">Загрузите sprites.ts</div>
+  </div>
+
+</section>
+
+
+<main id="canvasWrap">
+
+  <canvas id="canvas" tabindex="0" aria-label="Холст со спрайтом"></canvas>
+  <div class="canvas-tools" role="toolbar" aria-label="Инструменты холста">
+    <button class="secondary" id="fitView" title="Показать объект целиком · F">Вписать</button><button class="secondary" id="zoomOut" aria-label="Уменьшить">−</button><button class="secondary" id="zoomReset">100%</button><button class="secondary" id="zoomIn" aria-label="Увеличить">+</button>
+    <select id="gridMode" aria-label="Сетка"><option value="tile">Тайлы 32 × 24</option><option value="pixel">Пиксели</option><option value="none">Без сетки</option></select>
+  </div>
+  <div class="canvas-title"><strong id="spriteTitle">Просмотр спрайтов</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small></div>
+  <div class="view-options"><label><input id="showLabels" type="checkbox" checked>Подписи</label><label><input id="lockSprite" type="checkbox" checked>Закрепить спрайт</label></div>
+
+  <div id="coords">X: 0, Y: 0</div>
+
+  <div id="zoom">
+    Колесо = zoom · Shift+колесо = X · Alt+колесо = Y · Space+drag = pan
+  </div>
+
+  <div id="status">
+    Загрузите sprites.ts и PNG файлы
+  </div>
+
+</main>
+
+
+<section class="right">
+
+  <div class="subhead"><h1>Настройка объекта</h1><span class="pill">ENTITY</span></div>
+  <div id="animationPanel" class="animation-panel" hidden><button id="playAnimation" class="secondary">▶</button><label>FPS <input id="fps" type="number" min="1" max="60" value="8"></label><span id="frameLabel" class="muted"></span></div>
+
+  <div class="row">
+
+    <div>
+      <label>Переменная</label>
+      <input id="varName" value="bench1">
+    </div>
+
+    <div>
+      <label>ID</label>
+      <input id="strName" value="bench-1">
+    </div>
+
+  </div>
+
+
+  <div class="row">
+
+    <div>
+      <label>Тип регистрации</label>
+
+      <select id="regType">
+        <option value="doodad">doodad</option>
+        <option value="collectable">collectable</option>
+        <option value="flatCollectable">flatCollectable</option><option value="decal">decal</option><option value="decalOffset">decalOffset</option>
+        <option value="registerMix">registerMix</option>
+      </select>
+    </div>
+
+    <div>
+      <label>Вариант палитры (slot)</label>
+      <input
+        id="paletteIdx"
+        type="number"
+        value="0"
+        min="0"
+        step="1"
+      >
+    </div>
+
+  </div>
+
+
+  <h2>Положение спрайта</h2>
+
+  <div class="props">
+
+    <label>
+      ox
+      <input id="ox" type="number" value="0" step="1">
+    </label>
+
+    <label>
+      oy
+      <input id="oy" type="number" value="0" step="1">
+    </label>
+
+  </div>
+
+  <div class="toolbar">
+
+    <button class="secondary" id="anchorCenter">
+      Центр X
+    </button>
+
+    <button class="secondary" id="anchorBottom">
+      Низ
+    </button>
+
+  </div>
+
+  <div class="toolbar">
+    <button class="secondary" id="anchorReset">Сбросить</button>
+    <button class="secondary" id="spriteNudgeLeft">← 1px</button>
+    <button class="secondary" id="spriteNudgeRight">1px →</button>
+  </div>
+  <div class="help">
+    Снимите «Закрепить спрайт», чтобы двигать его мышью. Оранжевая точка — (0, 0) объекта.
+  </div>
+
+
+  <h2>Управление</h2>
+
+  <div class="help">
+    <b>ЛКМ</b> — перетащить спрайт<br>
+    <b>Space + drag</b> — камера<br>
+    <b>Средняя кнопка + drag</b> — камера<br>
+    <b>Колесо</b> — масштаб вокруг курсора<br>
+    <b>Shift + колесо</b> — камера X<br>
+    <b>Alt + колесо</b> — камера Y<br>
+    <b>Shift + стрелки</b> — точное перемещение спрайта 1 px<br>
+    <b>Ctrl + Z</b> — Undo<br>
+    <b>Ctrl + Y</b> — Redo<br><b>F</b> — вписать объект
+  </div>
+
+</section>
+
+</div>
+
+
+<script src="editor.js"></script>
+</body>
+</html>

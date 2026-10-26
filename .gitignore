@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.qa/
+dist/
+.env
+.env.*
+!.env.example
+.backup-*/
+generated/
+praca/
+/design/

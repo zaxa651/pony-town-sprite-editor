@@ -1,0 +1,4 @@
+# Файлы хранятся без изменения переводов строк: deploy.sh должен остаться с LF для Linux.
+* -text
+*.png binary
+*.woff2 binary

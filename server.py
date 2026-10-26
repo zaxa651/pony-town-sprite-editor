@@ -1,0 +1,77 @@
+"""Local editor server. The game directory is read-only; only named assets are exposed.
+
+The game is read from ../game, or from GAME_PROJECT_PATH in the environment or .env.
+"""
+from argparse import ArgumentParser
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Timer
+from urllib.parse import urlsplit
+import webbrowser
+import os
+import re
+
+ROOT = Path(__file__).resolve().parent
+
+
+def configured_game():
+    value = os.environ.get('GAME_PROJECT_PATH', '').strip()
+    if not value and (ROOT / '.env').is_file():
+        match = re.search(r'^\s*GAME_PROJECT_PATH\s*=\s*(.+?)\s*$', (ROOT / '.env').read_text(encoding='utf-8-sig'), re.M)
+        value = match[1].strip('\'"') if match else ''
+    return (ROOT / value).resolve() if value else ROOT.parent / 'game'
+
+
+GAME = configured_game()
+ASSETS = {
+    'sprites.ts': GAME / 'packages/game-core/src/generated/sprites.ts',
+    **{name: GAME / 'assets/images' / name for name in ('pony.png', 'pony2.png', 'pony2a.png')},
+}
+
+
+class EditorHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path.startswith('/game-assets/'):
+            name = path.removeprefix('/game-assets/')
+            target = ASSETS.get(name)
+            if target is None:
+                self.send_error(404)
+                return
+            if not target.is_file():
+                target = ROOT / 'praca' / name
+            if not target.is_file():
+                self.send_error(404)
+                return
+            contents = target.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8' if name.endswith('.ts') else 'image/png')
+            self.send_header('Content-Length', str(len(contents)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(contents)
+            return
+        super().do_GET()
+
+
+def main():
+    parser = ArgumentParser()
+    parser.add_argument('--port', type=int, default=8080)
+    parser.add_argument('--no-browser', action='store_true')
+    args = parser.parse_args()
+    server = ThreadingHTTPServer(('127.0.0.1', args.port), partial(EditorHandler, directory=str(ROOT)))
+    url = f'http://127.0.0.1:{server.server_port}/'
+    print(f'Sprite Editor: {url}', flush=True)
+    if not args.no_browser:
+        Timer(0.4, webbrowser.open, args=(url,)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    main()
