@@ -378,7 +378,7 @@ pre{
 
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><div><strong>SPRITE EDITOR <span style="color:var(--accent)">/ VIEWER</span></strong><small>Спрайты и палитры игры</small></div><span class="pill">ENGINE · 32 × 24 PX</span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><div><strong>SPRITE EDITOR <span style="color:var(--accent)">/ COLLISIONS</span></strong><small>Спрайты, геометрия и поведение объектов</small></div><span class="pill">ENGINE · 32 × 24 PX</span></div>
   <div class="top-actions"><button class="secondary" id="undoBtn" title="Отменить · Ctrl+Z">↶<span class="undo-label"> Отмена</span></button><button class="secondary" id="redoBtn" title="Повторить · Ctrl+Y">↷</button></div>
 </header>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -390,7 +390,7 @@ pre{
   <h1>Visual Entity Editor</h1>
 
   <div class="muted">
-    Просмотр спрайтов и палитр.
+    Редактор entity, sprite, palette и collision regions.
   </div>
 
   <div id="sourceState" class="source-state" role="status">Подключение к спрайтам проекта…</div>
@@ -448,13 +448,15 @@ pre{
 
 <main id="canvasWrap">
 
-  <canvas id="canvas" tabindex="0" aria-label="Холст со спрайтом"></canvas>
+  <canvas id="canvas" tabindex="0" aria-label="Холст редактора коллизий"></canvas>
   <div class="canvas-tools" role="toolbar" aria-label="Инструменты холста">
+    <button id="selectTool" class="active" title="Выбор и перемещение · V">↖ Выбор</button><button class="secondary" id="drawTool" title="Нарисовать выбранную форму · R">▭ Рисовать</button><span class="separator"></span>
     <button class="secondary" id="fitView" title="Показать объект целиком · F">Вписать</button><button class="secondary" id="zoomOut" aria-label="Уменьшить">−</button><button class="secondary" id="zoomReset">100%</button><button class="secondary" id="zoomIn" aria-label="Увеличить">+</button>
     <select id="gridMode" aria-label="Сетка"><option value="tile">Тайлы 32 × 24</option><option value="pixel">Пиксели</option><option value="none">Без сетки</option></select>
+    <select id="snap" aria-label="Привязка"><option value="1">Шаг 1 px</option><option value="4">Шаг 4 px</option><option value="tile">К тайлам</option></select>
   </div>
-  <div class="canvas-title"><strong id="spriteTitle">Просмотр спрайтов</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small></div>
-  <div class="view-options"><label><input id="showLabels" type="checkbox" checked>Подписи</label><label><input id="lockSprite" type="checkbox" checked>Закрепить спрайт</label></div>
+  <div class="canvas-title"><strong id="spriteTitle">Редактор коллизий</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small><div class="legend"><span><i style="background:#ff8895"></i>Коллизия</span><span><i style="background:#83d9bb"></i>Платформа</span><span><i style="background:#79b9ff"></i>Взаимодействие</span></div></div>
+  <div class="view-options"><label><input id="showRegions" type="checkbox" checked>Области</label><label><input id="showLabels" type="checkbox" checked>Подписи</label><label><input id="lockSprite" type="checkbox" checked>Закрепить спрайт</label></div>
 
   <div id="coords">X: 0, Y: 0</div>
 
@@ -550,22 +552,49 @@ pre{
     <button class="secondary" id="spriteNudgeRight">1px →</button>
   </div>
   <div class="help">
-    Снимите «Закрепить спрайт», чтобы двигать его мышью. Оранжевая точка — (0, 0) объекта.
+    Снимите «Закрепить спрайт», чтобы двигать его мышью. Оранжевая точка — (0, 0) объекта. Все области заданы в пикселях относительно неё.
   </div>
 
+
+  <h2>Области (Collision Regions)</h2>
+
+  <div id="layers"></div><div class="region-actions"><button id="duplicateRegion" class="secondary">Дублировать</button><button id="deleteRegion" class="secondary">Удалить</button></div>
+  <div id="selectedProps" class="help">Выберите область на холсте или в списке.</div>
+
+  <div class="function-panel">
+    <label>Форма Collision / области</label>
+    <select id="collisionShape" data-tip="Выбирает реальные формы из entity-кода: Rect, Rounded и зоны.">
+      <option value="colliderRect">Rect</option>
+      <option value="colliderRound">Rounded</option>
+      <option value="walkable">Walkable Platform</option>
+      <option value="interact">Interact</option>
+      <option value="trigger">Item Trigger</option>
+    </select>
+    <div class="props">
+      <label>x<input id="shapeX" type="number" value="-20"></label>
+      <label>y<input id="shapeY" type="number" value="-4"></label>
+      <label>w<input id="shapeW" type="number" min="1" value="40"></label>
+      <label>h<input id="shapeH" type="number" min="1" value="8"></label>
+    </div>
+    <div class="props" id="shapeExtra"></div>
+    <div class="toolbar"><button id="addShape">+ Добавить форму</button></div>
+    <div class="muted">Выберите форму и нажмите «Рисовать», чтобы задать её на холсте. Геометрия сегментов совпадает с движком.</div>
+  </div>
 
   <h2>Управление</h2>
 
   <div class="help">
-    <b>ЛКМ</b> — перетащить спрайт<br>
+    <b>ЛКМ</b> — выбрать / перетащить область, спрайт или Anchor<br>
+    <b>Уголок</b> — resize<br>
     <b>Space + drag</b> — камера<br>
     <b>Средняя кнопка + drag</b> — камера<br>
     <b>Колесо</b> — масштаб вокруг курсора<br>
     <b>Shift + колесо</b> — камера X<br>
     <b>Alt + колесо</b> — камера Y<br>
-    <b>Shift + стрелки</b> — точное перемещение спрайта 1 px<br>
+    <b>Del</b> — удалить область<br>
+    <b>Shift + стрелки</b> — точное перемещение выбранной области или спрайта 1 px<br>
     <b>Ctrl + Z</b> — Undo<br>
-    <b>Ctrl + Y</b> — Redo<br><b>F</b> — вписать объект
+    <b>Ctrl + Y</b> — Redo<br><b>R / V</b> — рисование / выбор<br><b>F</b> — вписать объект<br><b>Ctrl + D</b> — дублировать область
   </div>
 
 </section>
@@ -573,6 +602,7 @@ pre{
 </div>
 
 
+<script src="editor-core.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

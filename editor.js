@@ -31,6 +31,7 @@ let img2aPixels = null; // ImageData
 let imageLoadVersion = 0;
 
 let selectedSprite = null;
+let selectedBox = null;
 
 let zoom = 3;
 
@@ -44,6 +45,33 @@ let mouseWorld = {
   x:0,
   y:0
 };
+
+
+/* =========================================================
+   COLLISION DATA
+========================================================= */
+
+let boxes = [
+  {
+    id:'collider1',
+    type:'colliderRect',
+    x:-37,
+    y:-3,
+    w:75,
+    h:8,
+    tall:true,
+    exact:false
+  },
+
+  {
+    id:'walkable1',
+    type:'walkable',
+    x:-35,
+    y:-24,
+    w:75,
+    h:30
+  }
+];
 
 
 /* =========================================================
@@ -748,6 +776,17 @@ function hitSprite(wx, wy){
   return wx >= left && wx <= left + w && wy >= top && wy <= top + h;
 }
 
+function handleHit(b,wx,wy){
+  const e = 7 / zoom;
+  const r = [b.x, b.y, b.x + b.w, b.y + b.h];
+  if(Math.abs(wx-r[0]) < e && Math.abs(wy-r[1]) < e) return 'nw';
+  if(Math.abs(wx-r[2]) < e && Math.abs(wy-r[1]) < e) return 'ne';
+  if(Math.abs(wx-r[0]) < e && Math.abs(wy-r[3]) < e) return 'sw';
+  if(Math.abs(wx-r[2]) < e && Math.abs(wy-r[3]) < e) return 'se';
+  return null;
+}
+
+
 /* =========================================================
    POINTER EVENTS
 ========================================================= */
@@ -769,10 +808,30 @@ canvas.addEventListener('pointerdown', e => {
 
   if(e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
-  if(!$('lockSprite').checked && hitSprite(wx, wy)){
+  const b = hitBox(wx, wy);
+  if(b && b.id === 'anchor' && !$('lockSprite').checked){
     saveState();
-    dragging = { kind:'sprite', sx:wx, sy:wy, ox:Number($('ox').value)||0, oy:Number($('oy').value)||0 };
+    dragging = { kind:'anchor', ox:Number($('ox').value)||0, oy:Number($('oy').value)||0, sx:wx, sy:wy };
+    selectedBox = null;
+  }else{
+    selectedBox = b?.id || null;
+    if(b){
+      saveState();
+      const h = handleHit(b, wx, wy);
+      dragging = { kind:h ? 'resize' : 'move', b, h, sx:wx, sy:wy, ox:b.x, oy:b.y, ow:b.w, oh:b.h };
+    }else if(!$('lockSprite').checked && hitSprite(wx, wy)){
+      saveState();
+      dragging = {
+        kind:'sprite',
+        sx:wx, sy:wy,
+        ox:Number($('ox').value)||0,
+        oy:Number($('oy').value)||0
+      };
+    }
   }
+  renderLayers();
+  renderProps();
+  draw();
 });
 
 canvas.addEventListener('pointermove', e => {
@@ -800,6 +859,40 @@ canvas.addEventListener('pointermove', e => {
     return;
   }
 
+  if(dragging.kind === 'anchor'){
+    const dx = Math.round(wx - dragging.sx);
+    const dy = Math.round(wy - dragging.sy);
+    
+    $('ox').value = dragging.ox - dx;
+    $('oy').value = dragging.oy - dy;
+    
+    draw();
+    generate();
+    return;
+  }
+
+  const d = dragging;
+  const b = d.b;
+  if(d.kind === 'move'){
+    b.x = snapValue(d.ox + wx - d.sx, 'x');
+    b.y = snapValue(d.oy + wy - d.sy, 'y');
+  }else{
+    let x = d.ox, y = d.oy, w = d.ow, h = d.oh;
+    if(d.h.includes('e')) w = Math.max(1, snapValue(wx, 'x') - d.ox);
+    if(d.h.includes('w')){
+      const nx = Math.min(snapValue(wx, 'x'), d.ox + d.ow - 1);
+      x = nx; w = d.ox + d.ow - nx;
+    }
+    if(d.h.includes('s')) h = Math.max(1, snapValue(wy, 'y') - d.oy);
+    if(d.h.includes('n')){
+      const ny = Math.min(snapValue(wy, 'y'), d.oy + d.oh - 1);
+      y = ny; h = d.oy + d.oh - ny;
+    }
+    Object.assign(b, {x,y,w,h});
+  }
+  renderProps();
+  draw();
+  generate();
 });
 
 canvas.addEventListener('pointerup', e => {
@@ -930,9 +1023,14 @@ function loadImgFile(file, callback, statusId){
 window.addEventListener('keydown', e => {
   if(e.target.closest('input,textarea,select,[contenteditable=true]')) return;
   if(e.code === 'Space'){ space = true; e.preventDefault(); }
+  if(e.key === 'Delete' && selectedBox && !boxes.find(b => b.id === selectedBox)?.locked){
+    e.preventDefault(); saveState();
+    boxes = boxes.filter(b => b.id !== selectedBox);
+    selectedBox = null; renderLayers(); renderProps(); draw(); generate();
+  }
   if(e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); return; }
   if((e.ctrlKey && e.key.toLowerCase() === 'y') || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'z')){ e.preventDefault(); redo(); return; }
-  if(e.shiftKey && selectedSprite && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+  if(e.shiftKey && !selectedBox && selectedSprite && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
     e.preventDefault();
     saveState();
     const ox = Number($('ox').value)||0;
@@ -944,7 +1042,18 @@ window.addEventListener('keydown', e => {
     draw(); generate();
     return;
   }
+  if(e.shiftKey && selectedBox && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();
+    const b = boxes.find(x => x.id === selectedBox); if(!b || b.locked) return;
+    saveState();
+    if(e.key === 'ArrowUp') b.y--;
+    if(e.key === 'ArrowDown') b.y++;
+    if(e.key === 'ArrowLeft') b.x--;
+    if(e.key === 'ArrowRight') b.x++;
+    renderProps(); renderLayers(); draw(); generate();
+  }
 });
+
 window.addEventListener('keyup', e => { if(e.code === 'Space') space = false; });
 window.addEventListener('blur', () => { space = false; dragging = null; });
 window.addEventListener('resize', resize);
@@ -955,32 +1064,45 @@ window.addEventListener('resize', resize);
   document.addEventListener('pointerout',e=>{if(e.target.closest('[data-tip]')){clearTimeout(timer);tip.classList.remove('show')}});
 })();
 
-// Library, canvas and sprite position. No game source files are modified.
-let listLimit = 100;
+// Keep the existing atlas/file readers; replace editing and exporting with the
+// engine's geometry contract. No game source files are modified by this editor.
+const EC = EditorCore;
+let editorTool = 'select', drawingRegion = null, listLimit = 100;
 let toastTimer = null;
 let animationFrame = 0, animationPlaying = false, animationStart = 0;
 const thumbnailCache = new Map();
+const SHAPE_NAMES = {
+  colliderRect:'Прямоугольник',colliderRound:'Скругление',walkable:'Платформа',
+  interact:'Взаимодействие',trigger:'Триггер предмета'
+};
 function toast(message) {
   $('toast').textContent=message; $('toast').hidden=false;
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,3000);
 }
+function newRegionId() { return 'region_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8); }
+function snapValue(value,axis) {
+  const step=$('snap').value==='tile'?(axis==='x'?32:24):Number($('snap').value)||1;
+  return Math.round(value/step)*step;
+}
 function projectData() {
-  return {version:3,sprite:selectedSprite,ox:Number($('ox').value)||0,oy:Number($('oy').value)||0,
+  return {version:3,sprite:selectedSprite,boxes,ox:Number($('ox').value)||0,oy:Number($('oy').value)||0,
     varName:$('varName').value,strName:$('strName').value,regType:$('regType').value,palette:Number($('paletteIdx').value)||0,
-    fps:Math.max(1,Math.min(60,Number($('fps').value)||8))};
+    fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox};
 }
 function makeState() { return JSON.stringify(projectData()); }
 function restoreState(state) {
   const data=typeof state==='string'?JSON.parse(state):state;
   selectedSprite=data.sprite?(exportsMap.find(s=>s.name===data.sprite.name)||data.sprite):null;
+  boxes=data.boxes||[];
   for(const id of ['ox','oy','varName','strName','regType']) if(data[id]!==undefined) $(id).value=data[id];
   $('paletteIdx').value=data.palette||0; $('fps').value=data.fps||8;
+  selectedBox=boxes.some(b=>b.id===data.selectedBox)?data.selectedBox:null;
   animationFrame=0; stopAnimation();
-  invalidateSpriteCache(); updateSpriteInfo(); renderList(); draw(); generate();
+  invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
 }
 function updateSpriteInfo() {
   const s=selectedSprite, sp=currentSprite();
-  $('spriteTitle').textContent=s?s.name:'Просмотр спрайтов';
+  $('spriteTitle').textContent=s?s.name:'Редактор коллизий';
   $('spriteMeta').textContent=sp?`${sp.w} × ${sp.h} px · ${s.sheet?'палитровый атлас':'RGBA-атлас'} · ${s.paletteIds?.length||1} палитр`:'Выберите объект в библиотеке слева';
   const max=Math.max(0,(s?.paletteIds?.length||1)-1);
   $('paletteIdx').max=String(max); $('paletteIdx').disabled=!max;
@@ -1002,12 +1124,12 @@ function applyRegistrationAnchor() {
 function selectSprite(s) {
   saveState();
   stopAnimation(); animationFrame=0;
-  selectedSprite=s;
+  selectedSprite=s; selectedBox=null; boxes=[];
   $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
   $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
   $('regType').value='doodad'; $('paletteIdx').value=0;
   const sp=getSpriteData(s); $('ox').value=sp?Math.floor(sp.w/2)+sp.ox:0; $('oy').value=sp?sp.h+sp.oy-1:0;
-  invalidateSpriteCache(); updateSpriteInfo(); renderList(); draw(); generate();
+  invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
   fitView();
 }
 function renderShadowSprite(sp,color=0x0000004d) {
@@ -1040,6 +1162,10 @@ function renderList() {
   }
   host.append(fragment);
   if(matches.length>listLimit) {const button=document.createElement('button');button.className='secondary list-more';button.textContent=`Показать ещё (${matches.length-listLimit})`;button.onclick=()=>{listLimit+=100;const top=host.scrollTop;renderList();host.scrollTop=top;};host.append(button);}
+}
+function boxColor(type) {
+  if(EC.collisionTypes.has(type)) return '#ff8895';
+  return {walkable:'#83d9bb',interact:'#79b9ff',trigger:'#c299ff'}[type]||'#c299ff';
 }
 function drawGrid(w,h) {
   const mode=$('gridMode').value; if(mode==='none') return;
@@ -1076,19 +1202,120 @@ function draw() {
   ctx.strokeStyle='#465565';ctx.lineWidth=1;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(ax,h);ctx.moveTo(0,ay);ctx.lineTo(w,ay);ctx.stroke();
   const c=spriteRenderCanvas(),r=spriteRect();
   if(c&&r) {const [x,y]=worldToScreen(r.x,r.y);ctx.imageSmoothingEnabled=false;ctx.drawImage(c,x,y,r.w*zoom,r.h*zoom);ctx.strokeStyle='#ffffff14';ctx.strokeRect(x,y,r.w*zoom,r.h*zoom);}
+  const visible=boxes.filter(b=>b.visible!==false);
+  if($('showRegions').checked) for(const b of visible) drawBox(b,b.id===selectedBox);
+  if(drawingRegion) drawBox(drawingRegion,true);
   ctx.fillStyle='#ffc875';ctx.strokeStyle='#12202a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ax,ay,4,0,Math.PI*2);ctx.fill();ctx.stroke();
   if($('showLabels').checked){ctx.fillStyle='#ffc875';ctx.font='10px Consolas';ctx.fillText('0, 0',ax+9,ay-9);}
-  $('status').textContent='Space + drag — камера · F — вписать';
+  $('status').textContent=editorTool==='draw'?'Протяните мышью для создания формы · Esc — отменить':`Space + drag — камера · R — рисовать · V — выбор · F — вписать · ${boxes.length} областей`;
   $('zoom').textContent=`Масштаб ${Math.round(zoom*100)}%`;
 }
+function drawBox(b,selected) {
+  const color=boxColor(b.type),segments=EC.collisionTypes.has(b.type)?EC.segments(b):[b];
+  ctx.fillStyle=color+'38';ctx.strokeStyle=color;ctx.lineWidth=1;ctx.setLineDash([]);
+  // Fill real strips, not an approximate rounded path or bounding rectangle.
+  for(const r of segments) {if(r.w<=0||r.h<=0)continue;const [x,y]=worldToScreen(r.x,r.y);ctx.fillRect(x,y,r.w*zoom,r.h*zoom);}
+  if(EC.collisionTypes.has(b.type)&&b.type!=='colliderRect') {
+    ctx.fillStyle=color+'88';
+    for(const r of segments) {if(r.w<=0||r.h<=0)continue;const [x,y]=worldToScreen(r.x,r.y);ctx.fillRect(x,y,Math.min(1,zoom),r.h*zoom);ctx.fillRect(x+r.w*zoom-1,y,1,r.h*zoom);}
+  }
+  const r=EC.bounds(segments.filter(r=>r.w>0&&r.h>0)),[rx,ry]=worldToScreen(r.x,r.y);
+  ctx.setLineDash(selected?[4,3]:[2,4]);ctx.lineWidth=selected?1.5:1;ctx.strokeRect(rx,ry,r.w*zoom,r.h*zoom);ctx.setLineDash([]);
+  if($('showLabels').checked) {ctx.fillStyle=color;ctx.font='10px Segoe UI';ctx.fillText((SHAPE_NAMES[b.type]||b.type)+(b.tall===false?' · low':''),rx+4,ry-6);}
+  if(selected) {const [x,y]=worldToScreen(b.x,b.y);ctx.strokeStyle=color;ctx.strokeRect(x,y,b.w*zoom,b.h*zoom);for(const [hx,hy] of [[x,y],[x+b.w*zoom,y],[x,y+b.h*zoom],[x+b.w*zoom,y+b.h*zoom]]) {ctx.fillStyle='#14212b';ctx.fillRect(hx-4,hy-4,8,8);ctx.strokeRect(hx-4,hy-4,8,8);}}
+}
+function hitBox(wx,wy) {
+  if(!$('showRegions').checked) return null;
+  const selected=boxes.find(b=>b.id===selectedBox&&b.visible!==false&&!b.locked);
+  if(selected&&handleHit(selected,wx,wy)) return selected;
+  for(let i=boxes.length-1;i>=0;i--) {
+    const b=boxes[i];if(b.visible===false||b.locked)continue;
+    const rs=EC.collisionTypes.has(b.type)?EC.segments(b):[b];
+    if(EC.contains(rs,wx,wy)) return b;
+  }
+  return null;
+}
 function fitView() {
-  const b=spriteRect()||{x:-32,y:-24,w:64,h:48},w=canvas.clientWidth,h=canvas.clientHeight;
+  const r=spriteRect(), parts=boxes.flatMap(b=>EC.collisionTypes.has(b.type)?EC.segments(b):[b]).filter(r=>r.w>0&&r.h>0);
+  if(r)parts.push(r); parts.push({x:-8,y:-8,w:16,h:16});
+  const b=EC.bounds(parts),w=canvas.clientWidth,h=canvas.clientHeight;
   zoom=Math.min(8,Math.max(.25,Math.min((w-110)/Math.max(1,b.w),(h-240)/Math.max(1,b.h))));
   panX=-(b.x+b.w/2)*zoom;panY=30-(b.y+b.h/2)*zoom;draw();
+}
+function renderLayers() {
+  const host=$('layers');host.replaceChildren();
+  $('duplicateRegion').disabled=!selectedBox;$('deleteRegion').disabled=!selectedBox||!!boxes.find(b=>b.id===selectedBox)?.locked;
+  if(!boxes.length) {const d=document.createElement('div');d.className='empty';d.textContent='Областей пока нет. Добавьте форму ниже или нарисуйте её на холсте.';host.append(d);return;}
+  for(const [i,b] of boxes.entries()) {
+    const d=document.createElement('div');d.className='layer'+(selectedBox===b.id?' active':'');
+    const sw=document.createElement('span');sw.className='swatch';sw.style.background=boxColor(b.type);
+    const title=document.createElement('b');title.textContent=`${String(i+1).padStart(2,'0')} ${SHAPE_NAMES[b.type]||b.type}`;
+    const info=document.createElement('span');info.className='muted';info.textContent=`${b.w}×${b.h}`;
+    const hide=document.createElement('button');hide.textContent=b.visible===false?'○':'●';hide.title='Видимость в редакторе (на экспорт не влияет)';hide.setAttribute('aria-pressed',String(b.visible!==false));
+    hide.onclick=e=>{e.stopPropagation();saveState();b.visible=b.visible===false;renderLayers();draw();generate();};
+    const lock=document.createElement('button');lock.textContent=b.locked?'◆':'◇';lock.title='Закрепить область';lock.setAttribute('aria-pressed',String(!!b.locked));lock.onclick=e=>{e.stopPropagation();saveState();b.locked=!b.locked;renderLayers();renderProps();draw();generate();};
+    d.append(sw,title,info,hide,lock);d.onclick=()=>{selectedBox=b.id;renderLayers();renderProps();draw();};host.append(d);
+  }
+}
+function renderProps() {
+  const b=boxes.find(x=>x.id===selectedBox),host=$('selectedProps');host.replaceChildren();
+  if(!b){host.textContent='Выберите область на холсте или в списке. Угловые маркеры изменяют её размер.';return;}
+  const heading=document.createElement('b');heading.textContent=SHAPE_NAMES[b.type]||b.type;host.append(heading);
+  const props=document.createElement('div');props.className='props';host.append(props);
+  function field(name,label,value,type='number') {
+    const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.type=type;input.dataset.prop=name;input.id='prop_'+name;input.disabled=!!b.locked;
+    if(type==='checkbox') input.checked=!!value; else input.value=value;
+    if(['w','h'].includes(name)) {input.min=1;input.max=2048;}
+    if(name==='stepsCount') {input.min=0;input.max=7;}
+    if(name==='interactRange') {input.min=0;input.step=.1;}
+    l.append(input);props.append(l);
+    input.addEventListener('focus',saveState);
+    input.oninput=()=> {
+      let value=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;
+      if(type==='number') {if(!Number.isFinite(value))return;if(['w','h'].includes(name))value=Math.max(1,Math.min(2048,Math.round(value)));else if(name==='stepsCount')value=Math.max(0,Math.min(7,Math.round(value)));else if(name==='interactRange')value=Math.max(0,value);else value=Math.max(-8192,Math.min(8192,Math.round(value)));}
+      b[name]=value;renderLayers();draw();generate();
+    };
+  }
+  for(const k of ['x','y','w','h']) field(k,k,b[k]);
+  if(EC.collisionTypes.has(b.type)) field('tall','Блокирует полёт (tall)',b.tall!==false,'checkbox');
+  if(b.type==='colliderRect') field('exact','Без расширения (exact)',b.exact,'checkbox');
+  if(b.type==='colliderRound') field('stepsCount','Ступени скругления',b.stepsCount??2);
+  if(b.type==='interact') field('interactRange','Дальность в тайлах',b.interactRange??3);
+  if(b.type==='trigger') field('itemType','Тип предмета (выражение TS)',b.itemType||'','text');
+  const help=document.createElement('div');help.className='settings-note';help.textContent=b.locked?'Область закреплена. Снимите закрепление в списке.':EC.collisionTypes.has(b.type)?`${EC.segments(b).length} сегм. · tall блокирует ходьбу и полёт; exact отключает расширение на размер персонажа.`:'Размеры и координаты заданы в пикселях от (0, 0).';host.append(help);
+}
+function duplicateRegion() {
+  const b=boxes.find(x=>x.id===selectedBox);if(!b)return;saveState();
+  const clone={...b,id:newRegionId(),x:b.x+4,y:b.y+4,locked:false};delete clone.sourceFunctionId;boxes.push(clone);selectedBox=clone.id;refreshEditor();
+}
+function deleteRegion() {
+  const b=boxes.find(x=>x.id===selectedBox);if(!b||b.locked)return;saveState();boxes=boxes.filter(x=>x!==b);selectedBox=null;refreshEditor();
+}
+function refreshEditor() {renderLayers();renderProps();draw();generate();}
+function regionFromControls() {
+  const type=$('collisionShape').value;
+  return {id:newRegionId(),type,x:Math.round(Number($('shapeX').value)||0),y:Math.round(Number($('shapeY').value)||0),
+    w:Math.max(1,Math.min(2048,Math.round(Number($('shapeW').value)||1))),h:Math.max(1,Math.min(2048,Math.round(Number($('shapeH').value)||1))),
+    tall:$('shapeTall')?.checked!==false,exact:$('shapeExact')?.checked===true,stepsCount:Math.max(0,Math.min(7,Number($('shapeSteps')?.value??2))),
+    interactRange:Math.max(0,Number($('shapeRange')?.value??3)),itemType:$('shapeType')?.value||''};
+}
+function addShape() {saveState();const b=regionFromControls();boxes.push(b);selectedBox=b.id;refreshEditor();}
+function renderShapeExtra() {
+  const type=$('collisionShape').value,host=$('shapeExtra');host.replaceChildren();
+  function field(id,title,value,checkbox=false) {const label=document.createElement('label');label.textContent=title;const input=document.createElement('input');input.id=id;input.type=checkbox?'checkbox':typeof value==='number'?'number':'text';if(checkbox)input.checked=value;else input.value=value;if(id==='shapeSteps'){input.min=0;input.max=7;}label.append(input);host.append(label);}
+  if(EC.collisionTypes.has(type)) field('shapeTall','Блокирует полёт',true,true);
+  if(type==='colliderRect') field('shapeExact','Exact',false,true);
+  if(type==='colliderRound') field('shapeSteps','Ступени (0–7)',2);
+  if(type==='interact') field('shapeRange','Дальность в тайлах',3);
+  if(type==='trigger') field('shapeType','Тип предмета (необязательно)','');
 }
 function generate() {
   applyRegistrationAnchor();
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
+}
+function setTool(tool) {
+  editorTool=tool;drawingRegion=null;canvas.style.cursor=tool==='draw'?'crosshair':'default';
+  $('selectTool').classList.toggle('active',tool==='select');$('drawTool').classList.toggle('active',tool==='draw');draw();
 }
 function stopAnimation() {animationPlaying=false;$('playAnimation').textContent='▶';}
 function animate(now) {
@@ -1117,13 +1344,34 @@ async function tryAutoLoadProject() {
   $('sourceState').textContent='Выберите папку проекта в разделе «Файлы» или запустите start.bat.';
 }
 
+// Capture drawing gestures before the original selection/drag handlers.
+canvas.addEventListener('pointerdown',e=> {
+  if(editorTool!=='draw'||space||e.button!==0)return;
+  e.stopImmediatePropagation();e.preventDefault();const p=pointer(e),w=screenToWorld(...p);
+  const x=snapValue(w[0],'x'),y=snapValue(w[1],'y');
+  drawingRegion={...regionFromControls(),x,y,w:1,h:1,startX:x,startY:y};
+  canvas.setPointerCapture(e.pointerId);draw();
+},true);
+canvas.addEventListener('pointermove',e=> {
+  if(!drawingRegion){return;}
+  e.stopImmediatePropagation();const [wx,wy]=screenToWorld(...pointer(e)),x=snapValue(wx,'x'),y=snapValue(wy,'y'),b=drawingRegion;
+  b.x=Math.min(b.startX,x);b.y=Math.min(b.startY,y);b.w=Math.min(2048,Math.max(1,Math.abs(x-b.startX)));b.h=Math.min(2048,Math.max(1,Math.abs(y-b.startY)));draw();
+},true);
+canvas.addEventListener('pointerup',e=> {
+  if(!drawingRegion)return;e.stopImmediatePropagation();saveState();const b=drawingRegion;delete b.startX;delete b.startY;boxes.push(b);selectedBox=b.id;drawingRegion=null;
+  if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);setTool('select');refreshEditor();
+},true);
+canvas.addEventListener('pointercancel',()=>{drawingRegion=null;draw();},true);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('pointerup',()=>renderLayers());
 
 function initEditor() {
-  resize();generate();
+  renderShapeExtra();renderLayers();renderProps();resize();generate();
+  $('addShape').onclick=addShape;$('collisionShape').onchange=renderShapeExtra;
+  $('selectTool').onclick=()=>setTool('select');$('drawTool').onclick=()=>setTool('draw');
   $('fitView').onclick=fitView;$('zoomOut').onclick=()=>{zoom=Math.max(.25,zoom/1.25);draw();};$('zoomIn').onclick=()=>{zoom=Math.min(16,zoom*1.25);draw();};$('zoomReset').onclick=()=>{zoom=1;panX=panY=0;draw();};
-  ['gridMode','showLabels'].forEach(id=>$(id).onchange=draw);
-  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
+  ['gridMode','showRegions','showLabels'].forEach(id=>$(id).onchange=draw);
+  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('duplicateRegion').onclick=duplicateRegion;$('deleteRegion').onclick=deleteRegion;
   $('search').oninput=()=>{listLimit=100;renderList();};
   $('regType').addEventListener('change',()=>{applyRegistrationAnchor();draw();generate();});
   $('paletteIdx').addEventListener('change',()=>{updateSpriteInfo();invalidateSpriteCache();draw();generate();});
@@ -1146,8 +1394,13 @@ function initEditor() {
   window.addEventListener('keydown',e=> {
     if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;
     const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+    if(ctrl&&key==='d'){e.preventDefault();duplicateRegion();return;}
+    if(key==='escape'){drawingRegion=null;dragging=null;setTool('select');return;}
     if(ctrl||e.altKey)return;
-    if(key==='f')fitView();
+    if(key==='r')setTool('draw');if(key==='v')setTool('select');if(key==='f')fitView();
+    if(!e.shiftKey&&selectedBox&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+      const b=boxes.find(b=>b.id===selectedBox);if(!b||b.locked)return;e.preventDefault();saveState();b.x+=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;b.y+=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;refreshEditor();
+    }
   });
   tryAutoLoadProject();
 }
