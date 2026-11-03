@@ -456,7 +456,7 @@ pre{
     <select id="snap" aria-label="Привязка"><option value="1">Шаг 1 px</option><option value="4">Шаг 4 px</option><option value="tile">К тайлам</option></select>
   </div>
   <div class="canvas-title"><strong id="spriteTitle">Редактор коллизий</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small><div class="legend"><span><i style="background:#ff8895"></i>Коллизия</span><span><i style="background:#83d9bb"></i>Платформа</span><span><i style="background:#79b9ff"></i>Взаимодействие</span></div></div>
-  <div class="view-options"><label><input id="showRegions" type="checkbox" checked>Области</label><label><input id="showLabels" type="checkbox" checked>Подписи</label><label><input id="lockSprite" type="checkbox" checked>Закрепить спрайт</label></div>
+  <div class="view-options"><label><input id="showRegions" type="checkbox" checked>Области</label><label><input id="showMask" type="checkbox">Маска движения</label><label><input id="flying" type="checkbox">В полёте</label><label><input id="showLabels" type="checkbox" checked>Подписи</label><label><input id="lockSprite" type="checkbox" checked>Закрепить спрайт</label></div>
 
   <div id="coords">X: 0, Y: 0</div>
 
@@ -563,12 +563,20 @@ pre{
 
   <div class="function-panel">
     <label>Форма Collision / области</label>
-    <select id="collisionShape" data-tip="Выбирает реальные формы из entity-кода: Rect, Rounded и зоны.">
+    <select id="collisionShape" data-tip="Выбирает реальные формы из entity-кода: Rect, Rounded, taper, skew и triangle.">
       <option value="colliderRect">Rect</option>
       <option value="colliderRound">Rounded</option>
+      <option value="taperColliderSE">Taper SE</option>
+      <option value="taperColliderSW">Taper SW</option>
+      <option value="taperColliderNW">Taper NW</option>
+      <option value="taperColliderNE">Taper NE</option>
+      <option value="skewColliderNW">Skew NW</option>
+      <option value="skewColliderNE">Skew NE</option>
+      <option value="triangleColliderNW">Triangle NW</option>
+      <option value="triangleColliderNE">Triangle NE</option>
       <option value="walkable">Walkable Platform</option>
       <option value="interact">Interact</option>
-      <option value="trigger">Item Trigger</option>
+      <option value="trigger">Item Trigger</option><option value="zone">Trigger Zone</option><option value="cover">Cover / затенение</option><option value="bounds">Render Bounds</option>
     </select>
     <div class="props">
       <label>x<input id="shapeX" type="number" value="-20"></label>

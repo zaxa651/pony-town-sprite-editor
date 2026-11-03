@@ -1071,9 +1071,12 @@ let editorTool = 'select', drawingRegion = null, listLimit = 100;
 let toastTimer = null;
 let animationFrame = 0, animationPlaying = false, animationStart = 0;
 const thumbnailCache = new Map();
+const maskCanvas = document.createElement('canvas');
 const SHAPE_NAMES = {
   colliderRect:'Прямоугольник',colliderRound:'Скругление',walkable:'Платформа',
-  interact:'Взаимодействие',trigger:'Триггер предмета'
+  interact:'Взаимодействие',trigger:'Триггер предмета',zone:'Триггер зоны',cover:'Затенение',bounds:'Границы отрисовки',
+  taperColliderSE:'Taper SE',taperColliderSW:'Taper SW',taperColliderNE:'Taper NE',taperColliderNW:'Taper NW',
+  skewColliderNE:'Skew NE',skewColliderNW:'Skew NW',triangleColliderNE:'Triangle NE',triangleColliderNW:'Triangle NW'
 };
 function toast(message) {
   $('toast').textContent=message; $('toast').hidden=false;
@@ -1165,7 +1168,7 @@ function renderList() {
 }
 function boxColor(type) {
   if(EC.collisionTypes.has(type)) return '#ff8895';
-  return {walkable:'#83d9bb',interact:'#79b9ff',trigger:'#c299ff'}[type]||'#c299ff';
+  return {walkable:'#83d9bb',interact:'#79b9ff',trigger:'#c299ff',zone:'#c299ff',cover:'#e6c17b',bounds:'#a5b7c7'}[type]||'#c299ff';
 }
 function drawGrid(w,h) {
   const mode=$('gridMode').value; if(mode==='none') return;
@@ -1203,11 +1206,20 @@ function draw() {
   const c=spriteRenderCanvas(),r=spriteRect();
   if(c&&r) {const [x,y]=worldToScreen(r.x,r.y);ctx.imageSmoothingEnabled=false;ctx.drawImage(c,x,y,r.w*zoom,r.h*zoom);ctx.strokeStyle='#ffffff14';ctx.strokeRect(x,y,r.w*zoom,r.h*zoom);}
   const visible=boxes.filter(b=>b.visible!==false);
+  if($('showMask').checked) {
+    maskCanvas.width=Math.ceil(w);maskCanvas.height=Math.ceil(h);const m=maskCanvas.getContext('2d');m.fillStyle=$('flying').checked?'#bd94ff':'#ff8895';
+    for(const b of EC.maskRects(boxes,$('flying').checked)) {const [x,y]=worldToScreen(b.x,b.y);m.fillRect(x,y,b.w*zoom,b.h*zoom);}
+    ctx.globalAlpha=.25;ctx.drawImage(maskCanvas,0,0);ctx.globalAlpha=1;
+  }
   if($('showRegions').checked) for(const b of visible) drawBox(b,b.id===selectedBox);
   if(drawingRegion) drawBox(drawingRegion,true);
   ctx.fillStyle='#ffc875';ctx.strokeStyle='#12202a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ax,ay,4,0,Math.PI*2);ctx.fill();ctx.stroke();
   if($('showLabels').checked){ctx.fillStyle='#ffc875';ctx.font='10px Consolas';ctx.fillText('0, 0',ax+9,ay-9);}
-  $('status').textContent=editorTool==='draw'?'Протяните мышью для создания формы · Esc — отменить':`Space + drag — камера · R — рисовать · V — выбор · F — вписать · ${boxes.length} областей`;
+  if($('showMask').checked) {
+    const hit=EC.contains(EC.maskRects(boxes,$('flying').checked),mouseWorld.x,mouseWorld.y),[x,y]=worldToScreen(mouseWorld.x,mouseWorld.y);
+    ctx.strokeStyle=hit?'#ff8895':'#83d9bb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.stroke();
+    $('status').textContent=(hit?'Движение заблокировано':'Путь свободен')+($('flying').checked?' · полёт (tall)':' · ходьба')+' · маска включает размер персонажа; exact — без расширения';
+  } else $('status').textContent=editorTool==='draw'?'Протяните мышью для создания формы · Esc — отменить':`Space + drag — камера · R — рисовать · V — выбор · F — вписать · ${boxes.length} областей`;
   $('zoom').textContent=`Масштаб ${Math.round(zoom*100)}%`;
 }
 function drawBox(b,selected) {
@@ -1277,7 +1289,7 @@ function renderProps() {
     };
   }
   for(const k of ['x','y','w','h']) field(k,k,b[k]);
-  if(EC.collisionTypes.has(b.type)) field('tall','Блокирует полёт (tall)',b.tall!==false,'checkbox');
+  if(EC.collisionTypes.has(b.type)||b.type==='zone') field('tall','Блокирует полёт (tall)',b.tall!==false,'checkbox');
   if(b.type==='colliderRect') field('exact','Без расширения (exact)',b.exact,'checkbox');
   if(b.type==='colliderRound') field('stepsCount','Ступени скругления',b.stepsCount??2);
   if(b.type==='interact') field('interactRange','Дальность в тайлах',b.interactRange??3);
@@ -1303,7 +1315,7 @@ function addShape() {saveState();const b=regionFromControls();boxes.push(b);sele
 function renderShapeExtra() {
   const type=$('collisionShape').value,host=$('shapeExtra');host.replaceChildren();
   function field(id,title,value,checkbox=false) {const label=document.createElement('label');label.textContent=title;const input=document.createElement('input');input.id=id;input.type=checkbox?'checkbox':typeof value==='number'?'number':'text';if(checkbox)input.checked=value;else input.value=value;if(id==='shapeSteps'){input.min=0;input.max=7;}label.append(input);host.append(label);}
-  if(EC.collisionTypes.has(type)) field('shapeTall','Блокирует полёт',true,true);
+  if(EC.collisionTypes.has(type)||type==='zone') field('shapeTall','Блокирует полёт',true,true);
   if(type==='colliderRect') field('shapeExact','Exact',false,true);
   if(type==='colliderRound') field('shapeSteps','Ступени (0–7)',2);
   if(type==='interact') field('shapeRange','Дальность в тайлах',3);
@@ -1353,7 +1365,7 @@ canvas.addEventListener('pointerdown',e=> {
   canvas.setPointerCapture(e.pointerId);draw();
 },true);
 canvas.addEventListener('pointermove',e=> {
-  if(!drawingRegion){return;}
+  if(!drawingRegion){if($('showMask').checked&&!dragging){const w=screenToWorld(...pointer(e));mouseWorld={x:Math.floor(w[0]),y:Math.floor(w[1])};draw();}return;}
   e.stopImmediatePropagation();const [wx,wy]=screenToWorld(...pointer(e)),x=snapValue(wx,'x'),y=snapValue(wy,'y'),b=drawingRegion;
   b.x=Math.min(b.startX,x);b.y=Math.min(b.startY,y);b.w=Math.min(2048,Math.max(1,Math.abs(x-b.startX)));b.h=Math.min(2048,Math.max(1,Math.abs(y-b.startY)));draw();
 },true);
@@ -1370,7 +1382,7 @@ function initEditor() {
   $('addShape').onclick=addShape;$('collisionShape').onchange=renderShapeExtra;
   $('selectTool').onclick=()=>setTool('select');$('drawTool').onclick=()=>setTool('draw');
   $('fitView').onclick=fitView;$('zoomOut').onclick=()=>{zoom=Math.max(.25,zoom/1.25);draw();};$('zoomIn').onclick=()=>{zoom=Math.min(16,zoom*1.25);draw();};$('zoomReset').onclick=()=>{zoom=1;panX=panY=0;draw();};
-  ['gridMode','showRegions','showLabels'].forEach(id=>$(id).onchange=draw);
+  ['gridMode','showRegions','showLabels','showMask','flying'].forEach(id=>$(id).onchange=draw);
   $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('duplicateRegion').onclick=duplicateRegion;$('deleteRegion').onclick=deleteRegion;
   $('search').oninput=()=>{listLimit=100;renderList();};
   $('regType').addEventListener('change',()=>{applyRegistrationAnchor();draw();generate();});
