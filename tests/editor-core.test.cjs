@@ -38,3 +38,24 @@ test('collision masks respect exact, flight and exclusive pixel boundaries',()=>
   assert.equal(core.contains(core.maskRects([{...box,exact:true}]),10,3),false);
   assert.equal(core.maskRects([{...box,tall:true}],true).length,core.pony.length);
 });
+
+const project={sprite:{name:'bench',sheet:1,paletteIds:[60,71]},varName:'bench',strName:'bench-1',regType:'doodad',ox:10,oy:12,palette:1,
+  boxes:[{type:'colliderRect',x:-10,y:-2,w:20,h:4,tall:true},{type:'taperColliderSE',x:0,y:0,w:20,h:8,tall:false},{type:'colliderRound',x:-5,y:-5,w:20,h:10,stepsCount:2}]};
+test('all collision shapes export in one mixColliders, using a local palette slot',()=>{
+  const code=core.generate(project);
+  assert.equal((code.match(/mixColliders\(/g)||[]).length,1);
+  assert.ok(code.includes('...taperColliderSE('));
+  assert.ok(code.startsWith('export const bench = doodad(n("bench-1"), sprites.bench, 10, 12, 1,'));
+  assert.ok(!code.includes('71'));
+  assert.ok(!code.includes('\\n'));
+});
+test('collectable and decal use the real game constructor signatures',()=>{
+  for(const regType of ['collectable','flatCollectable','decal']) {
+    const code=core.generate({...project,regType,boxes:[]});
+    assert.ok(code.includes(`${regType}(n("bench-1"), sprites.bench, 1\n)`));
+  }
+});
+test('unsafe rounded sizes and overwritten non-collider bounds are reported',()=>{
+  assert.ok(core.validate({...project,boxes:[{type:'colliderRound',x:0,y:0,w:2,h:2,stepsCount:7}]}).length);
+  assert.ok(core.validate({...project,boxes:[{type:'walkable'},{type:'walkable'}]}).some(s=>s.includes('walkable')));
+});

@@ -1017,6 +1017,28 @@ function loadImgFile(file, callback, statusId){
 }
 
 /* =========================================================
+   CODE GENERATOR
+========================================================= */
+
+$('copy').onclick = async () => {
+  const text = $('code').textContent;
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+    else fallbackCopy(text);
+    const old = $('copy').textContent;
+    $('copy').textContent = '✓ Скопировано';
+    setTimeout(() => { $('copy').textContent = old; }, 1200);
+  }catch(err){ fallbackCopy(text); }
+};
+
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+  document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+}
+
+
+/* =========================================================
    KEYBOARD
 ========================================================= */
 
@@ -1323,6 +1345,12 @@ function renderShapeExtra() {
 }
 function generate() {
   applyRegistrationAnchor();
+  const data=projectData();
+  $('code').textContent=EC.generate(data);
+  const warnings=EC.validate(data);
+  $('warnings').textContent=warnings.join('\n');
+  const invalid=!data.sprite||warnings.some(s=>/пустые|идентификатор/.test(s));
+  $('copy').disabled=invalid;
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
 }
 function setTool(tool) {

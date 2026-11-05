@@ -48,7 +48,52 @@
     const x=Math.min(...rects.map(r=>r.x)), y=Math.min(...rects.map(r=>r.y));
     return {x,y,w:Math.max(...rects.map(r=>r.x+r.w))-x,h:Math.max(...rects.map(r=>r.y+r.h))-y};
   }
-  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds};
+  function colliderCode(b) {
+    const a=[b.x,b.y,b.w,b.h];
+    if(b.type==='colliderRect') return `collider(${[...a,b.tall!==false,!!b.exact].join(', ')})`;
+    if(b.type==='colliderRound') return segments(b).map(c=>`collider(${[c.x,c.y,c.w,c.h,c.tall,c.exact].join(', ')})`).join(',\n\t\t');
+    return `...${b.type}(${[...a,b.tall!==false].join(', ')})`;
+  }
+  function regionCode(b) {
+    const a=[b.x,b.y,b.w,b.h].join(', ');
+    switch(b.type) {
+      case 'walkable': return `mixWalkablePlatform(${a})`;
+      case 'interact': return `mixInteract(${a}, ${Number(b.interactRange??3)})`;
+      case 'trigger': return `mixItemTrigger(${a}${b.itemType?', '+b.itemType:''})`;
+      case 'zone': return `mixTrigger(${a}, ${b.tall!==false})`;
+      case 'cover': return `mixCover(${a})`;
+      case 'bounds': return `mixBounds(${a})`;
+    }
+    return null;
+  }
+  function generate(data,other=[]) {
+    const s=data.sprite||{name:'my_sprite'}, slot=Math.max(0,Math.floor(data.palette||0));
+    const vn=/^[A-Za-z_$][\w$]*$/.test(data.varName||'')?data.varName:'myEntity';
+    const sn=JSON.stringify(String(data.strName||'my-entity'));
+    const mix=[], shapes=data.boxes.filter(b=>collisionTypes.has(b.type));
+    if(shapes.length) mix.push('mixColliders(\n\t\t'+shapes.map(colliderCode).join(',\n\t\t')+'\n\t)');
+    mix.push(...data.boxes.filter(b=>!collisionTypes.has(b.type)).map(regionCode).filter(Boolean),...other);
+    let reg=data.regType||'doodad', head=`n(${sn}), sprites.${s.name}`;
+    if(s.animation?.length) {
+      reg='registerMix';
+      const draw=s.sheet===0?`mixDraw({ color: sprites.${s.name}.frames[0] }, ${data.ox}, ${data.oy}, 0)`:`mixAnimation(sprites.${s.name}, ${Number(data.fps)||8}, ${data.ox}, ${data.oy})`;
+      mix.unshift(draw); head=`n(${sn})`;
+    } else if(reg==='registerMix') { mix.unshift(`mixDraw(sprites.${s.name}, ${data.ox}, ${data.oy}, ${slot})`); head=`n(${sn})`; }
+    else if(['collectable','flatCollectable','decal'].includes(reg)) head+=`, ${slot}`;
+    else head+=`, ${data.ox}, ${data.oy}, ${slot}`;
+    return `export const ${vn} = ${reg}(${head}${mix.length?',\n\t'+mix.join(',\n\t'):''}\n);`;
+  }
+  function validate(data) {
+    const warnings=[];
+    if(!data.sprite) warnings.push('Выберите спрайт для экспорта.');
+    if(!/^[A-Za-z_$][\w$]*$/.test(data.varName||'')) warnings.push('Имя переменной должно быть допустимым идентификатором TypeScript.');
+    for(const b of data.boxes) {
+      if(collisionTypes.has(b.type)&&segments(b).some(c=>c.w<=0||c.h<=0)) warnings.push(`${b.type}: размеры создают пустые или отрицательные сегменты. Увеличьте область или уменьшите stepsCount.`);
+    }
+    for(const type of ['walkable','interact','trigger','zone','cover','bounds']) if(data.boxes.filter(b=>b.type===type).length>1) warnings.push(`${type}: движок использует последнюю область этого типа.`);
+    return [...new Set(warnings)];
+  }
+  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,generate,validate,colliderCode,regionCode};
   if(typeof module!=='undefined') module.exports=api;
   root.EditorCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
