@@ -48,6 +48,24 @@
     const x=Math.min(...rects.map(r=>r.x)), y=Math.min(...rects.map(r=>r.y));
     return {x,y,w:Math.max(...rects.map(r=>r.x+r.w))-x,h:Math.max(...rects.map(r=>r.y+r.h))-y};
   }
+  function normalize(data) {
+    if(!data||typeof data!=='object'||!Array.isArray(data.boxes)) throw Error('Это не JSON проекта редактора.');
+    if(data.boxes.length>500) throw Error('Слишком много областей.');
+    const allowed=new Set([...shapeTypes,'walkable','interact','trigger','zone','cover','bounds']);
+    const result=JSON.parse(JSON.stringify(data));
+    result.boxes=result.boxes.map((b,i)=> {
+      if(!allowed.has(b.type)) throw Error('Неизвестная форма: '+b.type);
+      for(const k of ['x','y','w','h']) if(!Number.isFinite(Number(b[k]))||Math.abs(Number(b[k]))>8192) throw Error('Некорректный размер области.');
+      if(b.w<1||b.h<1||b.w>2048||b.h>2048) throw Error('Размер области должен быть от 1 до 2048 px.');
+      const out={...b,id:'region_'+i,x:Number(b.x),y:Number(b.y),w:Number(b.w),h:Number(b.h)};
+      out.stepsCount=Math.max(0,Math.min(7,Math.round(Number(b.stepsCount??2)||0)));
+      return out;
+    });
+    for(const k of ['ox','oy','palette']) if(!Number.isFinite(Number(result[k]??0))||Math.abs(Number(result[k]??0))>8192) throw Error('Некорректный параметр '+k);
+    result.ox=Number(result.ox)||0; result.oy=Number(result.oy)||0; result.palette=Math.max(0,Math.floor(Number(result.palette)||0));
+    result.regType=['doodad','collectable','flatCollectable','decal','decalOffset','registerMix'].includes(result.regType)?result.regType:'doodad';
+    return result;
+  }
   function colliderCode(b) {
     const a=[b.x,b.y,b.w,b.h];
     if(b.type==='colliderRect') return `collider(${[...a,b.tall!==false,!!b.exact].join(', ')})`;
@@ -93,7 +111,7 @@
     for(const type of ['walkable','interact','trigger','zone','cover','bounds']) if(data.boxes.filter(b=>b.type===type).length>1) warnings.push(`${type}: движок использует последнюю область этого типа.`);
     return [...new Set(warnings)];
   }
-  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,generate,validate,colliderCode,regionCode};
+  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,normalize,generate,validate,colliderCode,regionCode};
   if(typeof module!=='undefined') module.exports=api;
   root.EditorCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

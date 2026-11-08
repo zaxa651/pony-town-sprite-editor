@@ -379,8 +379,9 @@ pre{
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><div><strong>SPRITE EDITOR <span style="color:var(--accent)">/ COLLISIONS</span></strong><small>Спрайты, геометрия и поведение объектов</small></div><span class="pill">ENGINE · 32 × 24 PX</span></div>
-  <div class="top-actions"><button class="secondary" id="undoBtn" title="Отменить · Ctrl+Z">↶<span class="undo-label"> Отмена</span></button><button class="secondary" id="redoBtn" title="Повторить · Ctrl+Y">↷</button></div>
+  <div class="top-actions"><span id="saveState" class="save-state">Автосохранение включено</span><button class="secondary" id="undoBtn" title="Отменить · Ctrl+Z">↶<span class="undo-label"> Отмена</span></button><button class="secondary" id="redoBtn" title="Повторить · Ctrl+Y">↷</button><button class="secondary" id="importBtn">Открыть JSON</button><button id="saveBtn">Сохранить</button></div>
 </header>
+<input id="jsonFile" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <div class="app">
@@ -597,6 +598,9 @@ pre{
       📋 Copy code
     </button>
 
+    <button class="secondary" id="download">
+      💾 Save JSON
+    </button>
 
   </div>
 
@@ -616,7 +620,7 @@ pre{
     <b>Del</b> — удалить область<br>
     <b>Shift + стрелки</b> — точное перемещение выбранной области или спрайта 1 px<br>
     <b>Ctrl + Z</b> — Undo<br>
-    <b>Ctrl + Y</b> — Redo<br><b>R / V</b> — рисование / выбор<br><b>F</b> — вписать объект<br><b>Ctrl + D</b> — дублировать область
+    <b>Ctrl + Y</b> — Redo<br><b>R / V</b> — рисование / выбор<br><b>F</b> — вписать объект<br><b>Ctrl + D</b> — дублировать область<br><b>Ctrl + S</b> — сохранить JSON
   </div>
 
 </section>

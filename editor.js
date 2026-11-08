@@ -1089,9 +1089,12 @@ window.addEventListener('resize', resize);
 // Keep the existing atlas/file readers; replace editing and exporting with the
 // engine's geometry contract. No game source files are modified by this editor.
 const EC = EditorCore;
+const draftKey = 'pony-town-sprite-collision-editor-v2';
 let editorTool = 'select', drawingRegion = null, listLimit = 100;
-let toastTimer = null;
+let draftTimer = null, toastTimer = null, restoringEditor = false;
+let spriteDrafts = new Map(), lastSavedDraft = null;
 let animationFrame = 0, animationPlaying = false, animationStart = 0;
+let draftBeforeLoad = null;
 const thumbnailCache = new Map();
 const maskCanvas = document.createElement('canvas');
 const SHAPE_NAMES = {
@@ -1115,8 +1118,10 @@ function projectData() {
     fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox};
 }
 function makeState() { return JSON.stringify(projectData()); }
+function draftIdentity(data){return data.sprite?.name;}
 function restoreState(state) {
   const data=typeof state==='string'?JSON.parse(state):state;
+  restoringEditor=true;
   selectedSprite=data.sprite?(exportsMap.find(s=>s.name===data.sprite.name)||data.sprite):null;
   boxes=data.boxes||[];
   for(const id of ['ox','oy','varName','strName','regType']) if(data[id]!==undefined) $(id).value=data[id];
@@ -1124,6 +1129,20 @@ function restoreState(state) {
   selectedBox=boxes.some(b=>b.id===data.selectedBox)?data.selectedBox:null;
   animationFrame=0; stopAnimation();
   invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
+  restoringEditor=false; scheduleDraft();
+}
+function scheduleDraft() {
+  if(restoringEditor) return;
+  clearTimeout(draftTimer);
+  draftTimer=setTimeout(()=> {
+    try {
+      const data=projectData();
+      if(data.sprite) spriteDrafts.set(draftIdentity(data),data);
+      const serialized=JSON.stringify({current:data,drafts:Array.from(spriteDrafts)});
+      if(serialized!==lastSavedDraft) localStorage.setItem(draftKey,serialized);
+      lastSavedDraft=serialized; $('saveState').textContent='Сохранено в браузере';
+    } catch(e) { $('saveState').textContent='Для сохранения скачайте JSON'; }
+  },350);
 }
 function updateSpriteInfo() {
   const s=selectedSprite, sp=currentSprite();
@@ -1148,14 +1167,19 @@ function applyRegistrationAnchor() {
 }
 function selectSprite(s) {
   saveState();
+  if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}
   stopAnimation(); animationFrame=0;
-  selectedSprite=s; selectedBox=null; boxes=[];
-  $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
-  $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
-  $('regType').value='doodad'; $('paletteIdx').value=0;
-  const sp=getSpriteData(s); $('ox').value=sp?Math.floor(sp.w/2)+sp.ox:0; $('oy').value=sp?sp.h+sp.oy-1:0;
-  invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
-  fitView();
+  const draft=spriteDrafts.get(s.name);
+  if(draft) restoreState(JSON.stringify(draft));
+  else {
+    selectedSprite=s; selectedBox=null; boxes=[];
+    $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
+    $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
+    $('regType').value='doodad'; $('paletteIdx').value=0;
+    const sp=getSpriteData(s); $('ox').value=sp?Math.floor(sp.w/2)+sp.ox:0; $('oy').value=sp?sp.h+sp.oy-1:0;
+    invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
+  }
+  fitView(); scheduleDraft();
 }
 function renderShadowSprite(sp,color=0x0000004d) {
   const c=renderColorSprite(sp,palettes[0]);if(!c)return null;
@@ -1181,7 +1205,7 @@ function renderList() {
     if(thumbnailCache.get(key)) img.src=thumbnailCache.get(key);
     const name=document.createElement('span');name.className='name';name.textContent=s.name;name.title=s.name;
     const badge=document.createElement('span');badge.className='badge';
-    badge.textContent=(s.animation?`${s.animation.length} кадров`:(getSpriteData(s)?.w||0)+' × '+(getSpriteData(s)?.h||0)+' px');
+    badge.textContent=(s.animation?`${s.animation.length} кадров`:(getSpriteData(s)?.w||0)+' × '+(getSpriteData(s)?.h||0)+' px')+(spriteDrafts.has(s.name)?' · настроен':'');
     name.append(badge);d.append(img,name);d.onclick=()=>selectSprite(s);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectSprite(s);}};
     fragment.append(d);
   }
@@ -1352,6 +1376,20 @@ function generate() {
   const invalid=!data.sprite||warnings.some(s=>/пустые|идентификатор/.test(s));
   $('copy').disabled=invalid;
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
+  scheduleDraft();
+}
+function downloadProject() {
+  const data=projectData(); const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=url;link.download=($('varName').value||'entity').replace(/[^A-Za-z0-9_$-]/g,'_')+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Настройки сохранены в JSON');
+}
+function importProject(data) {
+  const normalized=EC.normalize(data);
+  if(normalized.sprite) {
+    const actual=exportsMap.find(s=>s.name===normalized.sprite.name);
+    if(!actual) throw Error('Спрайт '+normalized.sprite.name+' отсутствует в загруженном sprites.ts. Сначала загрузите нужные файлы проекта.');
+    normalized.sprite=actual;
+  }
+  saveState();restoreState(JSON.stringify(normalized));fitView();toast('Настройки объекта загружены');
 }
 function setTool(tool) {
   editorTool=tool;drawingRegion=null;canvas.style.cursor=tool==='draw'?'crosshair':'default';
@@ -1377,7 +1415,10 @@ async function tryAutoLoadProject() {
       if(!exportsMap.length)throw Error('Нет спрайтов');
       $('png1Status').textContent=`pony.png · ${img1.width}×${img1.height}`;$('png2Status').textContent=`pony2.png · ${img2.width}×${img2.height}`;$('png3Status').textContent=`pony2a.png · ${img2a.width}×${img2a.height}`;
       $('sourceState').textContent=`● ${source.label} · ${exportsMap.length} спрайтов`;$('projectStatus').textContent='Атласы загружены автоматически';
-      selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);history=[];future=[];generate();
+      if(draftBeforeLoad?.current?.sprite) {
+        try {spriteDrafts=new Map(draftBeforeLoad.drafts||[]);importProject(draftBeforeLoad.current);history=[];future=[];generate();}
+        catch(e){toast('Черновик не восстановлен: '+e.message);selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}
+      } else selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);
       return;
     }catch(e) {console.warn('Не удалось загрузить '+source.label,e.message);}
   }
@@ -1403,15 +1444,18 @@ canvas.addEventListener('pointerup',e=> {
 },true);
 canvas.addEventListener('pointercancel',()=>{drawingRegion=null;draw();},true);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('pointerup',()=>renderLayers());
+window.addEventListener('pointerup',()=>{renderLayers();scheduleDraft();});
 
 function initEditor() {
+  try{draftBeforeLoad=JSON.parse(localStorage.getItem(draftKey));}catch(e){draftBeforeLoad=null;}
   renderShapeExtra();renderLayers();renderProps();resize();generate();
   $('addShape').onclick=addShape;$('collisionShape').onchange=renderShapeExtra;
   $('selectTool').onclick=()=>setTool('select');$('drawTool').onclick=()=>setTool('draw');
   $('fitView').onclick=fitView;$('zoomOut').onclick=()=>{zoom=Math.max(.25,zoom/1.25);draw();};$('zoomIn').onclick=()=>{zoom=Math.min(16,zoom*1.25);draw();};$('zoomReset').onclick=()=>{zoom=1;panX=panY=0;draw();};
   ['gridMode','showRegions','showLabels','showMask','flying'].forEach(id=>$(id).onchange=draw);
   $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('duplicateRegion').onclick=duplicateRegion;$('deleteRegion').onclick=deleteRegion;
+  $('saveBtn').onclick=downloadProject;$('download').onclick=downloadProject;$('importBtn').onclick=()=>$('jsonFile').click();
+  $('jsonFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{importProject(JSON.parse(await file.text()));}catch(error){toast(error.message);}finally{e.target.value='';}};
   $('search').oninput=()=>{listLimit=100;renderList();};
   $('regType').addEventListener('change',()=>{applyRegistrationAnchor();draw();generate();});
   $('paletteIdx').addEventListener('change',()=>{updateSpriteInfo();invalidateSpriteCache();draw();generate();});
@@ -1429,11 +1473,12 @@ function initEditor() {
   $('playAnimation').onclick=()=>{if(animationPlaying){stopAnimation();return;}animationPlaying=true;animationStart=performance.now();$('playAnimation').textContent='Ⅱ';requestAnimationFrame(animate);};
   $('fps').oninput=()=>{animationStart=performance.now();generate();};
   // File inputs continue to work even without the local server.
-  $('projectFiles').onchange=async e=>{try{await loadProjectFiles(e.target.files);thumbnailCache.clear();$('sourceState').textContent=`● Папка проекта · ${exportsMap.length} спрайтов`;if(exportsMap.length)selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}catch(error){toast(error.message);}};
+  $('projectFiles').onchange=async e=>{try{await loadProjectFiles(e.target.files);thumbnailCache.clear();$('sourceState').textContent=`● Папка проекта · ${exportsMap.length} спрайтов`;spriteDrafts.clear();if(exportsMap.length)selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}catch(error){toast(error.message);}};
   new ResizeObserver(()=>resize()).observe($('canvasWrap'));
   window.addEventListener('keydown',e=> {
     if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;
     const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+    if(ctrl&&key==='s'){e.preventDefault();downloadProject();return;}
     if(ctrl&&key==='d'){e.preventDefault();duplicateRegion();return;}
     if(key==='escape'){drawingRegion=null;dragging=null;setTool('select');return;}
     if(ctrl||e.altKey)return;
@@ -1442,6 +1487,8 @@ function initEditor() {
       const b=boxes.find(b=>b.id===selectedBox);if(!b||b.locked)return;e.preventDefault();saveState();b.x+=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;b.y+=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;refreshEditor();
     }
   });
+  // Save synchronously on close: debounced changes must survive an immediate reload.
+  window.addEventListener('beforeunload',()=>{try{const current=projectData();if(current.sprite)spriteDrafts.set(draftIdentity(current),current);localStorage.setItem(draftKey,JSON.stringify({current,drafts:Array.from(spriteDrafts)}));}catch(e){}});
   tryAutoLoadProject();
 }
 initEditor();
