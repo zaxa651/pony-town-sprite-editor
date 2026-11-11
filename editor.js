@@ -51,6 +51,41 @@ let mouseWorld = {
    COLLISION DATA
 ========================================================= */
 
+let gameFunctions = [];
+let nextFunctionId = 1;
+
+const GAME_FUNCTIONS = {
+  mixPickable:{label:'mixPickable',tip:'Добавляет координаты зоны, в которой предмет считается доступным для поднятия/взаимодействия.',fields:['x','y']},
+  mixTrigger:{label:'mixTrigger',tip:'Зона триггера: входные координаты в пикселях; движок делит X/W на 32, Y/H на 24.',fields:['tileX','tileY','tileW','tileH','tall']},
+  mixColliderRect:{label:'mixColliderRect',tip:'Прямоугольный коллайдер с параметрами tall и exact.',fields:['x','y','w','h','tall','exact']},
+  mixColliderRounded:{label:'mixColliderRounded',tip:'Скруглённый коллайдер из нескольких прямоугольных сегментов; stepsCount выбирает степень скругления.',fields:['x','y','w','h','stepsCount','tall']},
+  mixColliders:{label:'mixColliders',tip:'Применяет список произвольных Collider и вычисляет общие bounds.',fields:[]},
+  taperColliderSE:{label:'taperColliderSE',tip:'Скошенный коллайдер с постепенным сужением к юго-востоку.',fields:['x','y','w','h','tall']},
+  taperColliderSW:{label:'taperColliderSW',tip:'Скошенный коллайдер с постепенным сужением к юго-западу.',fields:['x','y','w','h','tall']},
+  taperColliderNW:{label:'taperColliderNW',tip:'Скошенный коллайдер с постепенным сужением к северо-западу.',fields:['x','y','w','h','tall']},
+  taperColliderNE:{label:'taperColliderNE',tip:'Скошенный коллайдер с постепенным сужением к северо-востоку.',fields:['x','y','w','h','tall']},
+  skewColliderNW:{label:'skewColliderNW',tip:'Сдвигает горизонтальные полосы коллайдера в сторону NW.',fields:['x','y','w','h','tall']},
+  skewColliderNE:{label:'skewColliderNE',tip:'Сдвигает горизонтальные полосы коллайдера в сторону NE.',fields:['x','y','w','h','tall']},
+  triangleColliderNW:{label:'triangleColliderNW',tip:'Генерирует треугольную форму в направлении NW.',fields:['x','y','w','h','tall']},
+  triangleColliderNE:{label:'triangleColliderNE',tip:'Генерирует треугольную форму в направлении NE.',fields:['x','y','w','h','tall']},
+  mixInteract:{label:'mixInteract',tip:'Делает entity интерактивной и задаёт прямоугольную область и дальность.',fields:['x','y','w','h','interactRange']},
+  mixInteractAt:{label:'mixInteractAt',tip:'Делает entity интерактивной, используя только interactRange.',fields:['interactRange']},
+  mixItemTrigger:{label:'mixItemTrigger',tip:'Создаёт область триггера предмета; type определяет тип.',fields:['x','y','w','h','type']},
+  mixMinimap:{label:'mixMinimap',tip:'Добавляет entity на мини-карту: цвет, Rect и порядок.',fields:['color','rectX','rectY','rectW','rectH','order']},
+  mixAnimation:{label:'mixAnimation',tip:'Покадровая анимация с FPS, repeat, animations, lightSprite и flipped.',fields:['anim','fps','dx','dy','options']},
+  mixDrawWindow:{label:'mixDrawWindow',tip:'Специальная отрисовка окон с прямоугольной световой заливкой.',fields:['sprite','dx','dy','paletteIndex','padLeft','padTop','padRight','padBottom']},
+  mixDrawSeasonal:{label:'mixDrawSeasonal',tip:'Меняет sprite, смещение и palette по сезону.',fields:['summerSprite','summerDx','summerDy','summerPalette']},
+  mixDrawDirectionSign:{label:'mixDrawDirectionSign',tip:'Отрисовка указателя с табличками по четырём направлениям.',fields:[]},
+  mixDrawRain:{label:'mixDrawRain',tip:'Отрисовывает дождь.',fields:[]},
+  mixDrawShadow:{label:'mixDrawShadow',tip:'Отрисовывает только тень entity.',fields:['sprite','dx','dy','shadowColor']},
+  mixBobbing:{label:'mixBobbing',tip:'Добавляет покачивание/подпрыгивание.',fields:['bobsFps','bobs']},
+  mixDrawWall:{label:'mixDrawWall',tip:'Отрисовывает полную или половинчатую стену.',fields:['fullSprite','halfSprite','dx','dy','dy2']},
+  mixWalkablePlatform:{label:'mixWalkablePlatform',tip:'Создаёт область, по которой можно ходить.',fields:['x','y','w','h']},
+  mixDrawSpider:{label:'mixDrawSpider',tip:'Подвешенный объект с нитью и синусоидальным покачиванием.',fields:['sprite','dx','dy']},
+  mixLight:{label:'mixLight',tip:'Создаёт динамическую область освещения.',fields:['color','dx','dy','w','h']},
+  mixLightSprite:{label:'mixLightSprite',tip:'Добавляет светящийся sprite.',fields:['sprite','color','dx','dy']}
+};
+
 let boxes = [
   {
     id:'collider1',
@@ -1020,6 +1055,274 @@ function loadImgFile(file, callback, statusId){
    CODE GENERATOR
 ========================================================= */
 
+function expr(v){const s=String(v??'').trim();return s||'0'}
+function boolExpr(v){return String(v)==='true'?'true':'false'}
+
+function populateFunctionSelect(){
+  const sel = $('functionSelect');
+  if(!sel) return;
+  sel.innerHTML = '';
+
+  const collisionNames = [
+    'mixColliderRect','mixColliderRounded','mixColliders',
+    'taperColliderSE','taperColliderSW','taperColliderNW','taperColliderNE',
+    'skewColliderNW','skewColliderNE','triangleColliderNW','triangleColliderNE',
+    'mixWalkablePlatform'
+  ];
+  const interactionNames = [
+    'mixPickable','mixTrigger','mixInteract','mixInteractAt','mixItemTrigger'
+  ];
+  const drawNames = [
+    'mixDrawWindow','mixDraw','mixDrawSeasonal','mixDrawDirectionSign',
+    'mixDrawRain','mixDrawShadow','mixBobbing','mixDrawWall','mixDrawSpider',
+    'mixAnimation'
+  ];
+  const lightNames = ['mixLight','mixLightSprite'];
+  const otherNames = ['mixMinimap'];
+
+  const groups = [
+    ['⚙ Коллизии / Physics', collisionNames],
+    ['☝ Интерактивность', interactionNames],
+    ['🎨 Отрисовка / Animation', drawNames],
+    ['💡 Освещение', lightNames],
+    ['🗺 Прочее', otherNames]
+  ];
+
+  for(const [title,names] of groups){
+    const og = document.createElement('optgroup');
+    og.label = title;
+    for(const name of names){
+      const def = GAME_FUNCTIONS[name];
+      if(!def || name === 'mixColliders') continue;
+      const o = document.createElement('option');
+      o.value = name;
+      o.textContent = def.label || name;
+      o.title = def.tip || '';
+      o.dataset.tip = def.tip || '';
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
+
+  // Native select does not reliably show option tooltips, so mirror the
+  // description onto the select itself.
+  const updateTip = () => {
+    const def = GAME_FUNCTIONS[sel.value];
+    sel.dataset.tip = def ? def.tip : '';
+  };
+  sel.onchange = () => {
+    updateTip();
+    renderFunctionEditor();
+  };
+  updateTip();
+}
+
+function renderFunctionEditor(){
+  const sel = $('functionSelect');
+  const host = $('shapeExtra');
+  // Do not reuse shapeExtra: it belongs to the collision-shape panel.
+  let editor = $('functionEditor');
+  if(!editor){
+    editor = document.createElement('div');
+    editor.id = 'functionEditor';
+    editor.className = 'props';
+    const row = $('functionSelect')?.parentElement;
+    if(row) row.parentElement.insertBefore(editor, $('functionList'));
+  }
+  const name = sel?.value;
+  const def = GAME_FUNCTIONS[name];
+  if(!def){
+    editor.innerHTML = '';
+    return;
+  }
+  editor.innerHTML = '';
+
+  for(const field of (def.fields || [])){
+    const label = document.createElement('label');
+    label.textContent = field;
+
+    let input;
+    if(field === 'tall' || field === 'exact'){
+      input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = field === 'tall';
+    }else if(field === 'options'){
+      input = document.createElement('input');
+      input.type = 'text';
+      input.value = '{}';
+      input.size = 12;
+    }else if(field === 'anim' || field === 'sprite' ||
+             field === 'summerSprite' || field === 'fullSprite' ||
+             field === 'halfSprite'){
+      input = document.createElement('input');
+      input.type = 'text';
+      input.value = 'sprites.my_sprite';
+      input.size = 18;
+    }else{
+      input = document.createElement('input');
+      input.type = 'text';
+      input.value = (
+        field === 'w' ? '40' :
+        field === 'h' ? '8' :
+        field === 'stepsCount' ? '2' :
+        field === 'interactRange' ? '3' :
+        field === 'color' ? '0xffffffff' :
+        field === 'type' ? 'itemTriggerArea.type' :
+        field === 'bobs' ? '[]' :
+        field === 'summerPalette' || field === 'paletteIndex' ? '0' :
+        '0'
+      );
+      input.size = 12;
+    }
+
+    input.dataset.field = field;
+    label.appendChild(input);
+    editor.appendChild(label);
+  }
+
+  if(!def.fields?.length){
+    editor.innerHTML = `<span class="muted">${escapeHtml(def.tip || '')}</span>`;
+  }
+}
+
+function renderFunctionList(){
+  const list = $('functionList');
+  if(!list) return;
+  list.innerHTML = '';
+
+  if(!gameFunctions.length){
+    list.innerHTML = '<div class="empty">Пока ничего не добавлено. Выбери функцию или форму коллизии выше.</div>';
+    return;
+  }
+
+  for(const f of gameFunctions){
+    const def = GAME_FUNCTIONS[f.name] || {tip:''};
+    const item = document.createElement('div');
+    item.className = 'function-item';
+
+    const title = document.createElement('div');
+    title.className = 'function-title';
+
+    const name = document.createElement('b');
+    name.textContent = f.name;
+    name.dataset.tip = def.tip || '';
+
+    const remove = document.createElement('button');
+    remove.className = 'danger small';
+    remove.textContent = '×';
+    remove.title = 'Удалить функцию';
+    remove.onclick = () => {
+      saveState();
+      const linked = boxes.find(b => b.sourceFunctionId === f.id);
+      if(linked && selectedBox === linked.id) selectedBox = null;
+      boxes = boxes.filter(b => b.sourceFunctionId !== f.id);
+      gameFunctions = gameFunctions.filter(x => x.id !== f.id);
+      renderFunctionList();
+      renderLayers();
+      renderProps();
+      draw();
+      generate();
+    };
+
+    title.appendChild(name);
+    title.appendChild(remove);
+    item.appendChild(title);
+
+    const desc = document.createElement('div');
+    desc.className = 'muted';
+    desc.textContent = def.tip || '';
+    item.appendChild(desc);
+
+    const fields = [...new Set([...(def.fields || []), ...Object.keys(f.values || {})])];
+    if(fields.length){
+      const props = document.createElement('div');
+      props.className = 'props function-fields';
+      for(const field of fields){
+        const label = document.createElement('label');
+        label.textContent = field;
+        const input = document.createElement('input');
+        input.dataset.functionId = f.id;
+        input.dataset.field = field;
+        input.setAttribute('aria-label', `${f.name}: ${field}`);
+        input.spellcheck = false;
+        const value = f.values?.[field];
+        if(field === 'tall' || field === 'exact' || typeof value === 'boolean'){
+          input.type = 'checkbox';
+          input.checked = value === true || value === 'true';
+        }else{
+          // Keep text expressions (colors, sprite references and options) editable.
+          input.type = 'text';
+          input.value = value ?? '';
+          input.autocomplete = 'off';
+        }
+        let editing = false;
+        input.addEventListener('blur', () => { editing = false; });
+        input.addEventListener('input', () => {
+          if(!editing || input.type === 'checkbox') saveState();
+          editing = true;
+          f.values = {...f.values, [field]:input.type === 'checkbox' ? input.checked : input.value};
+          const linked = boxes.find(b => b.sourceFunctionId === f.id);
+          const geometry = linked && EC.functionBox(f);
+          if(geometry){
+            Object.assign(linked, geometry, {id:linked.id});
+            renderLayers();
+            renderProps();
+          }
+          // Do not rebuild this list while typing: keep focus and caret position.
+          draw();
+          generate();
+        });
+        label.appendChild(input);
+        props.appendChild(label);
+      }
+      item.appendChild(props);
+    }else{
+      const empty = document.createElement('div');
+      empty.className = 'muted';
+      empty.textContent = 'Без параметров';
+      item.appendChild(empty);
+    }
+
+    list.appendChild(item);
+  }
+}
+
+function initGameFunctionUI(){
+  populateFunctionSelect();
+  renderFunctionEditor();
+
+  $('addFunction')?.addEventListener('click', addSelectedFunction);
+  renderFunctionList();
+}
+
+function functionToCode(f){
+  const v=f.values||{}, e=k=>expr(v[k]), n=f.name;
+  switch(n){
+    case'mixPickable':return`mixPickable(${e('x')}, ${e('y')})`;
+    case'mixTrigger':return`mixTrigger(${e('tileX')}, ${e('tileY')}, ${e('tileW')}, ${e('tileH')}, ${boolExpr(v.tall)})`;
+    case'mixColliderRect':return`mixColliderRect(${e('x')}, ${e('y')}, ${e('w')}, ${e('h')}, ${boolExpr(v.tall)}, ${boolExpr(v.exact)})`;
+    case'mixColliderRounded':return`mixColliderRounded(${e('x')}, ${e('y')}, ${e('w')}, ${e('h')}, ${e('stepsCount')}, ${boolExpr(v.tall)})`;
+    case'mixColliders':return`mixColliders(/* Collider list */)`;
+    case'taperColliderSE':case'taperColliderSW':case'taperColliderNW':case'taperColliderNE':case'skewColliderNW':case'skewColliderNE':case'triangleColliderNW':case'triangleColliderNE':return`mixColliders(${n}(${e('x')}, ${e('y')}, ${e('w')}, ${e('h')}, ${boolExpr(v.tall)}))`;
+    case'mixInteract':return`mixInteract(${e('x')}, ${e('y')}, ${e('w')}, ${e('h')}, ${e('interactRange')})`;
+    case'mixInteractAt':return`mixInteractAt(${e('interactRange')})`;
+    case'mixItemTrigger':return`mixItemTrigger(${e('x')}, ${e('y')}, ${e('w')}, ${e('h')}, ${e('type')})`;
+    case'mixMinimap':return`mixMinimap(${e('color')}, rect(${e('rectX')}, ${e('rectY')}, ${e('rectW')}, ${e('rectH')}), ${e('order')})`;
+    case'mixAnimation':return`mixAnimation(${e('anim')}, ${e('fps')}, ${e('dx')}, ${e('dy')}, ${e('options')})`;
+    case'mixDrawWindow':return`mixDrawWindow(${e('sprite')}, ${e('dx')}, ${e('dy')}, ${e('paletteIndex')}, ${e('padLeft')}, ${e('padTop')}, ${e('padRight')}, ${e('padBottom')})`;
+    case'mixDrawSeasonal':return`mixDrawSeasonal({ summer: { sprite: ${e('summerSprite')}, dx: ${e('summerDx')}, dy: ${e('summerDy')}, palette: ${e('summerPalette')} } })`;
+    case'mixDrawDirectionSign':return`mixDrawDirectionSign()`;
+    case'mixDrawRain':return`mixDrawRain()`;
+    case'mixDrawShadow':return`mixDrawShadow(${e('sprite')}, ${e('dx')}, ${e('dy')}, ${e('shadowColor')})`;
+    case'mixBobbing':return`mixBobbing(${e('bobsFps')}, ${e('bobs')})`;
+    case'mixDrawWall':return`mixDrawWall(${e('fullSprite')}, ${e('halfSprite')}, ${e('dx')}, ${e('dy')}, ${e('dy2')})`;
+    case'mixWalkablePlatform':return`mixWalkablePlatform(${e('x')}, ${e('y')}, ${e('w')}, ${e('h')})`;
+    case'mixDrawSpider':return`mixDrawSpider(${e('sprite')}, ${e('dx')}, ${e('dy')})`;
+    case'mixLight':return`mixLight(${e('color')}, ${e('dx')}, ${e('dy')}, ${e('w')}, ${e('h')})`;
+    case'mixLightSprite':return`mixLightSprite(${e('sprite')}, ${e('color')}, ${e('dx')}, ${e('dy')})`;
+    default:return`/* ${n} */`;
+  }
+}
 $('copy').onclick = async () => {
   const text = $('code').textContent;
   try{
@@ -1086,6 +1389,26 @@ window.addEventListener('resize', resize);
   document.addEventListener('pointerout',e=>{if(e.target.closest('[data-tip]')){clearTimeout(timer);tip.classList.remove('show')}});
 })();
 
+const API_FUNCTIONS = {
+  createPalette:{tip:'Регистрирует Uint32Array палитры через глобальный paletteManager.',code:'createPalette(palette)'},
+  setPaletteManager:{tip:'Устанавливает глобальный менеджер палитр.',code:'setPaletteManager(manager)'},
+  fakePaletteManager:{tip:'Временно подменяет paletteManager на mockPaletteManager для тестового action.',code:'fakePaletteManager(() => { /* test action */ })'},
+  toggleWalls:{tip:'Переключает глобальный режим полной/половинчатой отрисовки стен.',code:'toggleWalls()'},
+  mixDraw:{tip:'Базовая отрисовка статичного palette sprite с тенью, палитрой, прозрачностью и outline.',code:'mixDraw(sprites.my_sprite, dx, dy, paletteIndex)'}
+};
+function renderApiList(){
+  const el=$('apiList'); if(!el)return; el.innerHTML='';
+  for(const [name,m] of Object.entries(API_FUNCTIONS)){
+    const d=document.createElement('div');d.className='function-item';d.dataset.tip=m.tip;
+    const b=document.createElement('b');b.textContent=name;
+    const code=document.createElement('span');code.className='muted';code.textContent=m.code;
+    d.append(b,code);el.appendChild(d);
+  }
+}
+renderApiList();
+
+
+
 // Keep the existing atlas/file readers; replace editing and exporting with the
 // engine's geometry contract. No game source files are modified by this editor.
 const EC = EditorCore;
@@ -1113,7 +1436,7 @@ function snapValue(value,axis) {
   return Math.round(value/step)*step;
 }
 function projectData() {
-  return {version:3,sprite:selectedSprite,boxes,ox:Number($('ox').value)||0,oy:Number($('oy').value)||0,
+  return {version:3,sprite:selectedSprite,boxes,gameFunctions,ox:Number($('ox').value)||0,oy:Number($('oy').value)||0,
     varName:$('varName').value,strName:$('strName').value,regType:$('regType').value,palette:Number($('paletteIdx').value)||0,
     fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox};
 }
@@ -1123,12 +1446,12 @@ function restoreState(state) {
   const data=typeof state==='string'?JSON.parse(state):state;
   restoringEditor=true;
   selectedSprite=data.sprite?(exportsMap.find(s=>s.name===data.sprite.name)||data.sprite):null;
-  boxes=data.boxes||[];
+  boxes=data.boxes||[]; gameFunctions=data.gameFunctions||[];
   for(const id of ['ox','oy','varName','strName','regType']) if(data[id]!==undefined) $(id).value=data[id];
   $('paletteIdx').value=data.palette||0; $('fps').value=data.fps||8;
   selectedBox=boxes.some(b=>b.id===data.selectedBox)?data.selectedBox:null;
   animationFrame=0; stopAnimation();
-  invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
+  invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderFunctionList(); renderLayers(); renderProps(); draw(); generate();
   restoringEditor=false; scheduleDraft();
 }
 function scheduleDraft() {
@@ -1172,12 +1495,12 @@ function selectSprite(s) {
   const draft=spriteDrafts.get(s.name);
   if(draft) restoreState(JSON.stringify(draft));
   else {
-    selectedSprite=s; selectedBox=null; boxes=[];
+    selectedSprite=s; selectedBox=null; boxes=[]; gameFunctions=[];
     $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
     $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
     $('regType').value='doodad'; $('paletteIdx').value=0;
     const sp=getSpriteData(s); $('ox').value=sp?Math.floor(sp.w/2)+sp.ox:0; $('oy').value=sp?sp.h+sp.oy-1:0;
-    invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); draw(); generate();
+    invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); renderFunctionList(); draw(); generate();
   }
   fitView(); scheduleDraft();
 }
@@ -1367,13 +1690,30 @@ function renderShapeExtra() {
   if(type==='interact') field('shapeRange','Дальность в тайлах',3);
   if(type==='trigger') field('shapeType','Тип предмета (необязательно)','');
 }
+function addSelectedFunction() {
+  const name=$('functionSelect').value,values={};document.querySelectorAll('#functionEditor [data-field]').forEach(input=>values[input.dataset.field]=input.type==='checkbox'?input.checked:input.value);
+  const f={id:'fn'+Date.now().toString(36)+(nextFunctionId++),name,values},b=EC.functionBox(f);
+  if(EC.functionBox({name,values:{}})&&!b){toast('Для визуальной области укажите числовые координаты.');return;}
+  saveState();if(b){delete b.sourceFunctionId;boxes.push(b);selectedBox=b.id;}else gameFunctions.push(f);
+  renderFunctionList();refreshEditor();
+}
+function exportFunctions() {
+  // Migrate old linked function previews once; edited boxes are authoritative.
+  const linked=new Set(boxes.map(b=>b.sourceFunctionId).filter(Boolean));
+  return gameFunctions.filter(f=>!linked.has(f.id));
+}
 function generate() {
   applyRegistrationAnchor();
-  const data=projectData();
-  $('code').textContent=EC.generate(data);
-  const warnings=EC.validate(data);
+  const data=projectData(),functions=exportFunctions(),extra=[];
+  const shapeExtras=[];
+  for(const f of functions) {const b=EC.functionBox(f);if(b)shapeExtras.push(b);else extra.push(functionToCode(f));}
+  const output={...data,boxes:[...data.boxes,...shapeExtras]};
+  $('code').textContent=EC.generate(output,extra);
+  const warnings=EC.validate(output);
+  const dynamicGeometry=functions.some(f=>EC.functionBox({name:f.name,values:{}})&&!EC.functionBox(f));
+  if(dynamicGeometry) warnings.push('Для отображения и экспорта импортированной области замените выражения координат числовыми значениями.');
   $('warnings').textContent=warnings.join('\n');
-  const invalid=!data.sprite||warnings.some(s=>/пустые|идентификатор/.test(s));
+  const invalid=!data.sprite||dynamicGeometry||warnings.some(s=>/пустые|идентификатор/.test(s));
   $('copy').disabled=invalid;
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
   scheduleDraft();
@@ -1448,7 +1788,7 @@ window.addEventListener('pointerup',()=>{renderLayers();scheduleDraft();});
 
 function initEditor() {
   try{draftBeforeLoad=JSON.parse(localStorage.getItem(draftKey));}catch(e){draftBeforeLoad=null;}
-  renderShapeExtra();renderLayers();renderProps();resize();generate();
+  initGameFunctionUI();renderApiList();renderShapeExtra();renderLayers();renderProps();resize();generate();
   $('addShape').onclick=addShape;$('collisionShape').onchange=renderShapeExtra;
   $('selectTool').onclick=()=>setTool('select');$('drawTool').onclick=()=>setTool('draw');
   $('fitView').onclick=fitView;$('zoomOut').onclick=()=>{zoom=Math.max(.25,zoom/1.25);draw();};$('zoomIn').onclick=()=>{zoom=Math.min(16,zoom*1.25);draw();};$('zoomReset').onclick=()=>{zoom=1;panX=panY=0;draw();};

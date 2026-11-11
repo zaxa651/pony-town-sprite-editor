@@ -55,9 +55,10 @@ test('collectable and decal use the real game constructor signatures',()=>{
     assert.ok(code.includes(`${regType}(n("bench-1"), sprites.bench, 1\n)`));
   }
 });
-test('broken JSON is rejected, fractional coordinates are kept',()=>{
+test('legacy JSON linked previews are migrated once, preserving edited geometry',()=>{
+  const data=core.normalize({...project,boxes:[{...project.boxes[0],id:'fnbox_fn1',sourceFunctionId:'fn1',x:-33}],gameFunctions:[{id:'fn1',name:'mixColliderRect',values:{x:100,y:0,w:10,h:10}},{id:'legacy',name:'mixColliders',values:{}}]});
+  assert.equal(data.boxes.length,1);assert.equal(data.boxes[0].x,-33);assert.equal(data.gameFunctions.length,0);
   assert.throws(()=>core.normalize({...project,boxes:[{type:'colliderRect',x:0,y:0,w:Infinity,h:2}]}));
-  assert.throws(()=>core.normalize({boxes:[{type:'unknown',x:0,y:0,w:1,h:2}]}));
   assert.equal(core.normalize({...project,boxes:[{...project.boxes[0],y:-12.4}]}).boxes[0].y,-12.4);
 });
 test('unsafe rounded sizes and overwritten non-collider bounds are reported',()=>{

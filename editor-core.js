@@ -5,6 +5,8 @@
   const steps = [[], [1], [3,1], [3,2,1], [4,2,1,1], [5,3,2,1,1], [9,5,3,2,1,1], [14,9,5,3,2,1,1]];
   const shapeTypes = ['colliderRect','colliderRound','taperColliderSE','taperColliderSW','taperColliderNW','taperColliderNE','skewColliderNW','skewColliderNE','triangleColliderNW','triangleColliderNE'];
   const collisionTypes = new Set(shapeTypes);
+  const functionTypes = {mixColliderRect:'colliderRect',mixColliderRounded:'colliderRound',mixWalkablePlatform:'walkable',mixInteract:'interact',mixItemTrigger:'trigger',mixTrigger:'zone',mixCover:'cover',mixBounds:'bounds'};
+  shapeTypes.slice(2).forEach(t => functionTypes[t] = t);
   function collider(x,y,w,h,tall=true,exact=false) { return {x,y,w,h,tall,exact}; }
   function rounded(x,y,w,h,count=2,tall=true) {
     const list=[], s=steps[count] || steps[2];
@@ -48,9 +50,16 @@
     const x=Math.min(...rects.map(r=>r.x)), y=Math.min(...rects.map(r=>r.y));
     return {x,y,w:Math.max(...rects.map(r=>r.x+r.w))-x,h:Math.max(...rects.map(r=>r.y+r.h))-y};
   }
+  function functionBox(f) {
+    const type=functionTypes[f.name]; if(!type) return null;
+    const v=f.values||{}, read=(k,d=0)=>v[k]===undefined?d:Number(v[k]);
+    const keys=type==='zone'?['tileX','tileY','tileW','tileH']:['x','y','w','h'];
+    if(keys.some(k=>!Number.isFinite(read(k)))) return null;
+    return {id:'fnbox_'+f.id,type,x:read(keys[0]),y:read(keys[1]),w:read(keys[2],40),h:read(keys[3],8),tall:!['false',false].includes(v.tall),exact:['true',true].includes(v.exact),stepsCount:read('stepsCount',2),interactRange:read('interactRange',3),itemType:v.type||'',sourceFunctionId:f.id};
+  }
   function normalize(data) {
     if(!data||typeof data!=='object'||!Array.isArray(data.boxes)) throw Error('Это не JSON проекта редактора.');
-    if(data.boxes.length>500) throw Error('Слишком много областей.');
+    if(data.boxes.length>500 || (data.gameFunctions||[]).length>200) throw Error('Слишком много областей или функций.');
     const allowed=new Set([...shapeTypes,'walkable','interact','trigger','zone','cover','bounds']);
     const result=JSON.parse(JSON.stringify(data));
     result.boxes=result.boxes.map((b,i)=> {
@@ -59,11 +68,22 @@
       if(b.w<1||b.h<1||b.w>2048||b.h>2048) throw Error('Размер области должен быть от 1 до 2048 px.');
       const out={...b,id:'region_'+i,x:Number(b.x),y:Number(b.y),w:Number(b.w),h:Number(b.h)};
       out.stepsCount=Math.max(0,Math.min(7,Math.round(Number(b.stepsCount??2)||0)));
-      return out;
+      delete out.sourceFunctionId; return out;
     });
+    const linked=new Set(data.boxes.map(b=>b.sourceFunctionId).filter(Boolean));
+    result.gameFunctions=[];
+    for(const [i,f] of (data.gameFunctions||[]).entries()) {
+      if(!f || typeof f.name!=='string' || !/^mix[A-Za-z]+$|^(taper|skew|triangle)Collider[A-Z]+$/.test(f.name)) throw Error('Некорректная функция.');
+      if(f.name==='mixColliders') continue; // Legacy UI emitted only an empty placeholder.
+      if(linked.has(f.id)) continue;
+      const b=functionBox(f);
+      if(b) { result.boxes.push({...b,id:'imported_'+i}); delete result.boxes.at(-1).sourceFunctionId; }
+      else result.gameFunctions.push({...f,id:'import_fn_'+i});
+    }
     for(const k of ['ox','oy','palette']) if(!Number.isFinite(Number(result[k]??0))||Math.abs(Number(result[k]??0))>8192) throw Error('Некорректный параметр '+k);
     result.ox=Number(result.ox)||0; result.oy=Number(result.oy)||0; result.palette=Math.max(0,Math.floor(Number(result.palette)||0));
     result.regType=['doodad','collectable','flatCollectable','decal','decalOffset','registerMix'].includes(result.regType)?result.regType:'doodad';
+    if(result.extraCode!==undefined && (!Array.isArray(result.extraCode)||result.extraCode.length>100||result.extraCode.some(code=>typeof code!=='string'||code.length>20000))) throw Error('Некорректные дополнительные mixins.');
     return result;
   }
   function colliderCode(b) {
@@ -111,7 +131,7 @@
     for(const type of ['walkable','interact','trigger','zone','cover','bounds']) if(data.boxes.filter(b=>b.type===type).length>1) warnings.push(`${type}: движок использует последнюю область этого типа.`);
     return [...new Set(warnings)];
   }
-  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,normalize,generate,validate,colliderCode,regionCode};
+  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode};
   if(typeof module!=='undefined') module.exports=api;
   root.EditorCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

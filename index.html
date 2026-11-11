@@ -590,6 +590,25 @@ pre{
     <div class="muted">Выберите форму и нажмите «Рисовать», чтобы задать её на холсте. Геометрия сегментов совпадает с движком.</div>
   </div>
 
+  <details><summary>Дополнительные игровые функции</summary><div class="function-panel">
+    <label>Игровые функции / Mixins</label>
+    <div class="row">
+      <select id="functionSelect" data-tip="Выбирает реальную функцию из исходного entity-кода. Наведи курсор — получишь краткое описание."></select>
+      <button id="addFunction">+ Добавить</button>
+    </div>
+    <div id="functionList" class="function-list"></div>
+  </div>
+
+  </details><details><summary>Справочник API</summary><div class="function-panel">
+    <label>Служебный API</label>
+    <div class="function-list" id="apiList"></div>
+    <div class="muted">createPalette / setPaletteManager / fakePaletteManager — это инфраструктура paletteManager из исходника, поэтому они показываются как справочник и не подмешиваются в entity-конструктор.</div>
+  </div>
+
+
+  </details>
+
+
   <h2>Генератор кода</h2>
 
   <div class="toolbar">
