@@ -1418,6 +1418,7 @@ let draftTimer = null, toastTimer = null, restoringEditor = false;
 let spriteDrafts = new Map(), lastSavedDraft = null;
 let animationFrame = 0, animationPlaying = false, animationStart = 0;
 let draftBeforeLoad = null;
+let gameEntities = [], preservedMixins = [];
 const thumbnailCache = new Map();
 const maskCanvas = document.createElement('canvas');
 const SHAPE_NAMES = {
@@ -1438,7 +1439,7 @@ function snapValue(value,axis) {
 function projectData() {
   return {version:3,sprite:selectedSprite,boxes,gameFunctions,ox:Number($('ox').value)||0,oy:Number($('oy').value)||0,
     varName:$('varName').value,strName:$('strName').value,regType:$('regType').value,palette:Number($('paletteIdx').value)||0,
-    fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox};
+    fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox,extraCode:preservedMixins};
 }
 function makeState() { return JSON.stringify(projectData()); }
 function draftIdentity(data){return data.sprite?.name;}
@@ -1447,6 +1448,7 @@ function restoreState(state) {
   restoringEditor=true;
   selectedSprite=data.sprite?(exportsMap.find(s=>s.name===data.sprite.name)||data.sprite):null;
   boxes=data.boxes||[]; gameFunctions=data.gameFunctions||[];
+  preservedMixins=data.extraCode||[];
   for(const id of ['ox','oy','varName','strName','regType']) if(data[id]!==undefined) $(id).value=data[id];
   $('paletteIdx').value=data.palette||0; $('fps').value=data.fps||8;
   selectedBox=boxes.some(b=>b.id===data.selectedBox)?data.selectedBox:null;
@@ -1495,7 +1497,7 @@ function selectSprite(s) {
   const draft=spriteDrafts.get(s.name);
   if(draft) restoreState(JSON.stringify(draft));
   else {
-    selectedSprite=s; selectedBox=null; boxes=[]; gameFunctions=[];
+    selectedSprite=s; selectedBox=null; boxes=[]; gameFunctions=[]; preservedMixins=[];
     $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
     $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
     $('regType').value='doodad'; $('paletteIdx').value=0;
@@ -1509,6 +1511,22 @@ function renderShadowSprite(sp,color=0x0000004d) {
   const cx=c.getContext('2d'),pixels=cx.getImageData(0,0,c.width,c.height),data=pixels.data;
   for(let i=0;i<data.length;i+=4) {data[i]=(color>>>24)&255;data[i+1]=(color>>>16)&255;data[i+2]=(color>>>8)&255;data[i+3]=Math.round(data[i+3]*(color&255)/255);}
   cx.putImageData(pixels,0,0);return c;
+}
+async function loadGameEntities() {
+  try {
+    const response=await fetch('game-assets/entities.json');if(!response.ok)return;const data=await response.json();if(!Array.isArray(data))return;
+    gameEntities=data.filter(e=>exportsMap.some(s=>s.name===e.spriteName));
+    const select=$('gameEntity');
+    const populate=()=>{const previous=select.value;select.replaceChildren(new Option('Выберите объект игры…',''));const query=$('entitySearch').value.toLowerCase();for(const entity of gameEntities.filter(e=>(e.varName+' '+e.strName).toLowerCase().includes(query))) {const option=document.createElement('option');option.value=entity.varName;option.textContent=`${entity.strName} · ${entity.boxes.length} обл.`;select.append(option);}select.value=previous;};populate();$('entitySearch').oninput=populate;
+    $('gameEntityPanel').hidden=!gameEntities.length;
+    select.onchange=()=> {
+      const e=gameEntities.find(e=>e.varName===select.value);if(!e)return;
+      if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}
+      const draft={...e,sprite:exportsMap.find(s=>s.name===e.spriteName)};
+      const saved=spriteDrafts.get(draftIdentity(draft));
+      try{importProject(saved||draft);}catch(error){toast(error.message);}
+    };
+  }catch(e){/* A static server can still use the bundled sprites. */}
 }
 function renderList() {
   const q=$('search').value.trim().toLowerCase(), host=$('spriteList');
@@ -1708,7 +1726,7 @@ function generate() {
   const shapeExtras=[];
   for(const f of functions) {const b=EC.functionBox(f);if(b)shapeExtras.push(b);else extra.push(functionToCode(f));}
   const output={...data,boxes:[...data.boxes,...shapeExtras]};
-  $('code').textContent=EC.generate(output,extra);
+  $('code').textContent=EC.generate(output,[...preservedMixins,...extra]);
   const warnings=EC.validate(output);
   const dynamicGeometry=functions.some(f=>EC.functionBox({name:f.name,values:{}})&&!EC.functionBox(f));
   if(dynamicGeometry) warnings.push('Для отображения и экспорта импортированной области замените выражения координат числовыми значениями.');
@@ -1755,10 +1773,16 @@ async function tryAutoLoadProject() {
       if(!exportsMap.length)throw Error('Нет спрайтов');
       $('png1Status').textContent=`pony.png · ${img1.width}×${img1.height}`;$('png2Status').textContent=`pony2.png · ${img2.width}×${img2.height}`;$('png3Status').textContent=`pony2a.png · ${img2a.width}×${img2a.height}`;
       $('sourceState').textContent=`● ${source.label} · ${exportsMap.length} спрайтов`;$('projectStatus').textContent='Атласы загружены автоматически';
+      await loadGameEntities();
+      $('sourceState').textContent=`● ${source.label} · ${gameEntities.length} объектов · ${exportsMap.length} спрайта`;
       if(draftBeforeLoad?.current?.sprite) {
         try {spriteDrafts=new Map(draftBeforeLoad.drafts||[]);importProject(draftBeforeLoad.current);history=[];future=[];generate();}
         catch(e){toast('Черновик не восстановлен: '+e.message);selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}
-      } else selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);
+      } else {
+        const initial=gameEntities.find(e=>e.varName==='bench1');
+        if(initial) {$('gameEntity').value=initial.varName;importProject({...initial,sprite:exportsMap.find(s=>s.name===initial.spriteName)});history=[];future=[];generate();}
+        else selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);
+      }
       return;
     }catch(e) {console.warn('Не удалось загрузить '+source.label,e.message);}
   }

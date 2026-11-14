@@ -8,6 +8,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Timer
 from urllib.parse import urlsplit
+from game_catalog import catalog
+import json
 import webbrowser
 import os
 import re
@@ -35,6 +37,17 @@ class EditorHandler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path.startswith('/game-assets/'):
             name = path.removeprefix('/game-assets/')
+            if name == 'entities.json':
+                source = GAME / 'packages/game-core/src/common/entities.ts'
+                data = catalog(source.read_text(encoding='utf-8')) if source.is_file() else []
+                contents = json.dumps(data, ensure_ascii=True).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(contents)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(contents)
+                return
             target = ASSETS.get(name)
             if target is None:
                 self.send_error(404)
