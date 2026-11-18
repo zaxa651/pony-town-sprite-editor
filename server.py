@@ -13,6 +13,8 @@ import json
 import webbrowser
 import os
 import re
+import shutil
+import subprocess
 
 ROOT = Path(__file__).resolve().parent
 
@@ -30,6 +32,23 @@ ASSETS = {
     'sprites.ts': GAME / 'packages/game-core/src/generated/sprites.ts',
     **{name: GAME / 'assets/images' / name for name in ('pony.png', 'pony2.png', 'pony2a.png')},
 }
+
+
+def prepare_engine():
+    """Rebuild the adapter from the local game using its existing dependencies."""
+    if not (GAME / 'node_modules/esbuild/lib/main.js').is_file():
+        print('Using the saved game renderer bundle (game build dependencies are unavailable).', flush=True)
+        return
+    nvm_root = Path(os.environ.get('LOCALAPPDATA', '')) / 'Author Software/nvm/installs'
+    nodes = sorted(nvm_root.glob('v*/node.exe'), key=lambda p: tuple(int(n) for n in p.parent.name.removeprefix('v').split('.') if n.isdigit()), reverse=True)
+    executable = str(nodes[0]) if nodes else shutil.which('node')
+    if not executable:
+        print('Using the saved game renderer bundle (Node.js is unavailable).', flush=True)
+        return
+    result = subprocess.run([executable, str(ROOT / 'scripts/build-engine-preview.cjs')], cwd=ROOT,
+                            env={**os.environ, 'GAME_PROJECT_PATH': str(GAME)}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
+                            creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+    print(result.stdout.strip() if result.returncode == 0 else 'Game preview build failed; using the saved bundle.\n' + result.stderr[-1500:], flush=True)
 
 
 class EditorHandler(SimpleHTTPRequestHandler):
@@ -73,6 +92,10 @@ def main():
     parser.add_argument('--port', type=int, default=8080)
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
+    try:
+        prepare_engine()
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f'Using saved game renderer: {error}', flush=True)
     server = ThreadingHTTPServer(('127.0.0.1', args.port), partial(EditorHandler, directory=str(ROOT)))
     url = f'http://127.0.0.1:{server.server_port}/'
     print(f'Sprite Editor: {url}', flush=True)

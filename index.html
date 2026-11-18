@@ -428,7 +428,7 @@ pre{
   </div>
 
   </details><div class="search-head"><h2>Библиотека спрайтов</h2><span id="spriteCount"></span></div>
-  <div id="gameEntityPanel" hidden><label for="gameEntity">Объект из игры</label><input id="entitySearch" placeholder="Поиск: lantern, torch, tree…" aria-label="Поиск объекта"><select id="gameEntity"><option value="">Выберите объект игры…</option></select><div class="settings-note">Загружаются области и положение объекта из entities.ts.</div></div>
+  <div id="gameEntityPanel" hidden><label for="gameEntity">Объект из игры</label><input id="entitySearch" placeholder="Поиск: lantern, torch, tree…" aria-label="Поиск объекта"><select id="gameEntity"><option value="">Выберите объект игры…</option></select><div id="entityFeatures" class="settings-note">Загружаются игровые функции отрисовки и поведения.</div></div>
 
   <input
     id="search"
@@ -476,6 +476,30 @@ pre{
 <section class="right">
 
   <div class="subhead"><h1>Настройка объекта</h1><span class="pill">ENTITY</span></div>
+  <div id="entityOrigin" class="settings-note"></div>
+  <div class="inspector-tabs" role="tablist" aria-label="Настройки редактора"><button data-inspector="geometry" class="active" role="tab" aria-selected="true">Коллизии</button><button data-inspector="scene" role="tab" aria-selected="false">Сцена</button><button data-inspector="behavior" role="tab" aria-selected="false">Предмет / свет</button></div>
+  <div data-inspector-panel="scene" hidden>
+  <details class="preview-controls" open><summary>Игровой предпросмотр</summary>
+    <label>Режим<select data-preview="mode" id="previewMode"><option value="object">На земле</option><option value="pony">У пони во рту</option><option value="bat">В лапах летучей мыши</option><option value="walk">Проверить проход персонажем</option></select></label>
+    <div class="props"><label>Сезон<select data-preview="season"><option value="1">Лето</option><option value="2">Осень</option><option value="4">Зима</option><option value="8">Весна</option></select></label><label>Поза персонажа<select data-preview="pose"><option value="stand">Стоит</option><option value="trot">Идёт</option><option value="sit">Сидит</option><option value="lie">Лежит</option></select></label></div>
+    <label>День → ночь<input data-preview="night" type="range" min="0" max="1" step=".01" value=".35"></label>
+    <label>Время анимации <span id="previewTimeLabel">0.00 s</span><input data-preview="time" type="range" min="0" max="10" step=".01" value="0"></label><button id="previewStep" class="secondary">Следующий кадр</button>
+    <label>Окружение<select data-preview="floor"><option value="studio">Студия / сетка</option><option value="grass">Трава из игры</option><option value="stone">Камень из игры</option><option value="snow">Снег из игры</option><option value="water">Вода из игры</option></select></label><label><input type="checkbox" data-preview="showMinimap">Мини-карта объекта</label>
+    <div class="preview-checks"><label><input type="checkbox" data-preview="playing" checked>Движение и анимация</label><label><input type="checkbox" data-preview="light" checked>Свет включён</label><label><input type="checkbox" data-preview="glow" checked>Светящийся спрайт</label><label><input type="checkbox" data-preview="shadow" checked>Тени</label><label><input type="checkbox" data-preview="facingRight">Зеркально</label><label><input type="checkbox" data-preview="halfWalls">Половина стены</label><label><input type="checkbox" data-preview="water">На воде</label><label><input type="checkbox" data-preview="reflection">Отражение</label><label><input type="checkbox" data-preview="outline">Контур</label><label><input type="checkbox" data-preview="showBounds">Границы и радиус света</label><label><input type="checkbox" data-preview="showGrip" checked>Точка захвата</label><label><input type="checkbox" data-preview="fly">Персонаж в полёте</label></div>
+    <div class="props"><label>Масштаб предмета в руках<input data-preview="itemScale" type="number" min=".1" max="4" step=".1" value="1"></label><label>Состояние анимации<input data-preview="animation" type="number" min="0" max="15" value="1"></label><label>Наклон головы<input data-preview="headTilt" type="number" min="-5" max="5" value="0"></label><label>Подъём кроны / прозрачность<input data-preview="cover" type="range" min="0" max="1" step=".01" value="0"></label><label>Кадр набора тайлов<input data-preview="spriteIndex" type="number" min="0" value="0"></label><label>Высота паука<input data-preview="spiderHeight" type="number" min="0" max="256" value="48"></label></div>
+    <details><summary>Указатель</summary><div class="props"><label>Поворот (0/1)<input data-preview="signRotation" type="number" min="0" max="1" value="0"></label><label>Запад<input data-preview="signWest" value="0,1"></label><label>Восток<input data-preview="signEast" value="2"></label><label>Север<input data-preview="signNorth" value="0"></label><label>Юг<input data-preview="signSouth" value="0"></label></div></details>
+    <div class="toolbar"><button id="previewReset" class="secondary">↺ Сначала / вписать</button></div><div id="runtimeStatus" class="settings-note" role="status">Подготовка игрового предпросмотра…</div>
+  </details>
+  </div><div data-inspector-panel="behavior" hidden>
+  <details class="preview-controls"><summary>Захват предмета и источник света</summary>
+    <div class="toolbar"><button id="addPickable" class="secondary">Добавить захват</button><button id="addPreviewLight" class="secondary">Добавить свет</button></div>
+    <div class="props"><label>pickableX<input data-behavior="pickable.x" type="number"></label><label>pickableY<input data-behavior="pickable.y" type="number"></label><label>Лапы: grip X<input data-behavior="pickable.batGrip.x" type="number"></label><label>Лапы: grip Y<input data-behavior="pickable.batGrip.y" type="number"></label></div>
+    <label><input data-behavior="light.enabled" type="checkbox">Источник света у объекта</label><label>Цвет<input data-behavior="light.color" type="color" value="#ffc36e"></label>
+    <label><input data-behavior="autoLight" type="checkbox">Включать свет ночью (OnOff)</label><label>Порядок отрисовки (order)<input data-behavior="order" type="number" value="0"></label>
+    <div class="props"><label>Свет dx<input data-behavior="light.dx" type="number"></label><label>Свет dy<input data-behavior="light.dy" type="number"></label><label>Ширина<input data-behavior="light.w" type="number" min="1"></label><label>Высота<input data-behavior="light.h" type="number" min="1"></label></div>
+    <div class="settings-note">Изменения захвата и света сохраняются в JSON и экспортируются в код. Режим сцены служит для проверки.</div>
+  </details>
+  </div><div data-inspector-panel="geometry">
   <div id="animationPanel" class="animation-panel" hidden><button id="playAnimation" class="secondary">▶</button><label>FPS <input id="fps" type="number" min="1" max="60" value="8"></label><span id="frameLabel" class="muted"></span></div>
 
   <div class="row">
@@ -643,12 +667,14 @@ pre{
     <b>Ctrl + Y</b> — Redo<br><b>R / V</b> — рисование / выбор<br><b>F</b> — вписать объект<br><b>Ctrl + D</b> — дублировать область<br><b>Ctrl + S</b> — сохранить JSON
   </div>
 
-</section>
+</div></section>
 
 </div>
 
 
 <script src="editor-core.js"></script>
+<script src="generated/game-engine.js"></script>
+<script src="engine-preview.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

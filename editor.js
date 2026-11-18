@@ -369,6 +369,7 @@ function rebuildImagePixelData(){
 
 function getSpriteData(s){
   if(!s) return null;
+  if(s.runtimeRef || s.kind==='runtime') return window.LivePreview?.spriteInfo(s);
   if(s.sheet === 1){
     return sprites2[s.index] || null;
   }
@@ -1439,13 +1440,14 @@ function snapValue(value,axis) {
 function projectData() {
   return {version:3,sprite:selectedSprite,boxes,gameFunctions,ox:Number($('ox').value)||0,oy:Number($('oy').value)||0,
     varName:$('varName').value,strName:$('strName').value,regType:$('regType').value,palette:Number($('paletteIdx').value)||0,
-    fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox,extraCode:preservedMixins};
+    fps:Math.max(1,Math.min(60,Number($('fps').value)||8)),selectedBox,extraCode:preservedMixins,...(window.LivePreview?.available?LivePreview.getProject():{})};
 }
 function makeState() { return JSON.stringify(projectData()); }
-function draftIdentity(data){return data.sprite?.name;}
+function draftIdentity(data){return data.engineSource?'entity:'+data.engineSource.typeName:data.sprite?.name;}
 function restoreState(state) {
   const data=typeof state==='string'?JSON.parse(state):state;
   restoringEditor=true;
+  if(window.LivePreview?.available)LivePreview.setProject(data);
   selectedSprite=data.sprite?(exportsMap.find(s=>s.name===data.sprite.name)||data.sprite):null;
   boxes=data.boxes||[]; gameFunctions=data.gameFunctions||[];
   preservedMixins=data.extraCode||[];
@@ -1473,11 +1475,14 @@ function updateSpriteInfo() {
   const s=selectedSprite, sp=currentSprite();
   $('spriteTitle').textContent=s?s.name:'Редактор коллизий';
   $('spriteMeta').textContent=sp?`${sp.w} × ${sp.h} px · ${s.sheet?'палитровый атлас':'RGBA-атлас'} · ${s.paletteIds?.length||1} палитр`:'Выберите объект в библиотеке слева';
+  const source=window.LivePreview?.source;
+  $('entityOrigin').textContent=source?'Основа: entities.ts · '+source.typeName:'';
   const max=Math.max(0,(s?.paletteIds?.length||1)-1);
   $('paletteIdx').max=String(max); $('paletteIdx').disabled=!max;
   $('paletteIdx').value=Math.max(0,Math.min(max,Number($('paletteIdx').value)||0));
   $('animationPanel').hidden=!s?.animation?.length;
   if(s?.animation) $('frameLabel').textContent=`Кадр ${animationFrame+1} / ${s.animation.length}`;
+  if(s?.animation&&window.LivePreview?.available){$('playAnimation').textContent=LivePreview.state.playing?'Ⅱ':'▶';$('frameLabel').textContent=LivePreview.state.playing?'Игровая анимация':'Пауза';}
   const fixed=['collectable','flatCollectable','decal'].includes($('regType').value);
   $('ox').disabled=fixed; $('oy').disabled=fixed;
 }
@@ -1497,6 +1502,7 @@ function selectSprite(s) {
   const draft=spriteDrafts.get(s.name);
   if(draft) restoreState(JSON.stringify(draft));
   else {
+    if(window.LivePreview?.available)LivePreview.clear();
     selectedSprite=s; selectedBox=null; boxes=[]; gameFunctions=[]; preservedMixins=[];
     $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
     $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
@@ -1514,15 +1520,24 @@ function renderShadowSprite(sp,color=0x0000004d) {
 }
 async function loadGameEntities() {
   try {
-    const response=await fetch('game-assets/entities.json');if(!response.ok)return;const data=await response.json();if(!Array.isArray(data))return;
+    let data;
+    if(window.LivePreview?.available){
+      data=LivePreview.catalog().filter(e=>!e.error).map(e=>{
+        const record=LivePreview.snapshot(e);
+        let sprite=exportsMap.find(s=>s.name===record.spriteName);
+        if(!sprite){sprite={name:record.spriteName,sheet:1,index:0,kind:'runtime',runtimeRef:record.engineSource.spriteRef||'sprites.emptySprite2',runtimeBounds:record.bounds,paletteIds:[0]};exportsMap.push(sprite);}
+        record.spriteName=sprite.name;return record;
+      });
+    }else {const response=await fetch('game-assets/entities.json');if(!response.ok)return;data=await response.json();if(!Array.isArray(data))return;}
     gameEntities=data.filter(e=>exportsMap.some(s=>s.name===e.spriteName));
     const select=$('gameEntity');
-    const populate=()=>{const previous=select.value;select.replaceChildren(new Option('Выберите объект игры…',''));const query=$('entitySearch').value.toLowerCase();for(const entity of gameEntities.filter(e=>(e.varName+' '+e.strName).toLowerCase().includes(query))) {const option=document.createElement('option');option.value=entity.varName;option.textContent=`${entity.strName} · ${entity.boxes.length} обл.`;select.append(option);}select.value=previous;};populate();$('entitySearch').oninput=populate;
+    const populate=()=>{const previous=select.value;select.replaceChildren(new Option('Выберите объект игры…',''));const query=$('entitySearch').value.toLowerCase();for(const entity of gameEntities.filter(e=>(e.varName+' '+e.strName+' '+(e.features||[]).join(' ')).toLowerCase().includes(query))) {const option=document.createElement('option');option.value=entity.varName;option.textContent=`${entity.strName} · ${entity.boxes.length} обл.${entity.features?.includes('light')?' · ☀':''}`;select.append(option);}select.value=previous;};populate();$('entitySearch').oninput=populate;
     $('gameEntityPanel').hidden=!gameEntities.length;
     select.onchange=()=> {
       const e=gameEntities.find(e=>e.varName===select.value);if(!e)return;
       if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}
       const draft={...e,sprite:exportsMap.find(s=>s.name===e.spriteName)};
+      if(e.engineSource){draft.varName=e.varName.replace(/[^\w$]/g,'_')+'Edited';draft.strName=e.strName+'-edited';}
       const saved=spriteDrafts.get(draftIdentity(draft));
       try{importProject(saved||draft);}catch(error){toast(error.message);}
     };
@@ -1569,6 +1584,7 @@ function drawGrid(w,h) {
 }
 function spriteRenderCanvas() {
   if(!selectedSprite) return null;
+  if(selectedSprite.kind==='runtime')return null;
   const slot=Number($('paletteIdx').value)||0;
   const key=spriteCacheKey(selectedSprite,slot)+'|frame'+animationFrame;
   if(key!==lastRenderedSpriteKey) {
@@ -1582,23 +1598,26 @@ function spriteRenderCanvas() {
   return cachedSpriteCanvas;
 }
 function spriteRect() {
+  if(window.LivePreview?.available&&selectedSprite){const r=LivePreview.bounds();if(r)return r;}
   const c=spriteRenderCanvas(); if(!c) return null;
   return {x:-(Number($('ox').value)||0)-(c._spriteMeta?.ox||0),y:-(Number($('oy').value)||0)-(c._spriteMeta?.oy||0),w:c.width,h:c.height};
 }
 function draw() {
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h) return;
-  ctx.clearRect(0,0,w,h);ctx.fillStyle='#10161e';ctx.fillRect(0,0,w,h);drawGrid(w,h);
+  ctx.clearRect(0,0,w,h);ctx.fillStyle=window.LivePreview?.available?LivePreview.background():'#10161e';ctx.fillRect(0,0,w,h);drawGrid(w,h);
   const [ax,ay]=worldToScreen(0,0);
   ctx.strokeStyle='#465565';ctx.lineWidth=1;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(ax,h);ctx.moveTo(0,ay);ctx.lineTo(w,ay);ctx.stroke();
   const c=spriteRenderCanvas(),r=spriteRect();
-  if(c&&r) {const [x,y]=worldToScreen(r.x,r.y);ctx.imageSmoothingEnabled=false;ctx.drawImage(c,x,y,r.w*zoom,r.h*zoom);ctx.strokeStyle='#ffffff14';ctx.strokeRect(x,y,r.w*zoom,r.h*zoom);}
+  const rendered=window.LivePreview?.available&&LivePreview.render(ctx);
+  if(!rendered&&c&&r) {const [x,y]=worldToScreen(r.x,r.y);ctx.imageSmoothingEnabled=false;ctx.drawImage(c,x,y,r.w*zoom,r.h*zoom);ctx.strokeStyle='#ffffff14';ctx.strokeRect(x,y,r.w*zoom,r.h*zoom);}
   const visible=boxes.filter(b=>b.visible!==false);
-  if($('showMask').checked) {
+  const held=window.LivePreview?.available&&['pony','bat'].includes(LivePreview.state.mode);
+  if($('showMask').checked&&!held) {
     maskCanvas.width=Math.ceil(w);maskCanvas.height=Math.ceil(h);const m=maskCanvas.getContext('2d');m.fillStyle=$('flying').checked?'#bd94ff':'#ff8895';
     for(const b of EC.maskRects(boxes,$('flying').checked)) {const [x,y]=worldToScreen(b.x,b.y);m.fillRect(x,y,b.w*zoom,b.h*zoom);}
     ctx.globalAlpha=.25;ctx.drawImage(maskCanvas,0,0);ctx.globalAlpha=1;
   }
-  if($('showRegions').checked) for(const b of visible) drawBox(b,b.id===selectedBox);
+  if($('showRegions').checked&&!held) for(const b of visible) drawBox(b,b.id===selectedBox);
   if(drawingRegion) drawBox(drawingRegion,true);
   ctx.fillStyle='#ffc875';ctx.strokeStyle='#12202a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ax,ay,4,0,Math.PI*2);ctx.fill();ctx.stroke();
   if($('showLabels').checked){ctx.fillStyle='#ffc875';ctx.font='10px Consolas';ctx.fillText('0, 0',ax+9,ay-9);}
@@ -1728,10 +1747,15 @@ function generate() {
   const output={...data,boxes:[...data.boxes,...shapeExtras]};
   $('code').textContent=EC.generate(output,[...preservedMixins,...extra]);
   const warnings=EC.validate(output);
+  const nativeRecord=window.LivePreview?.available?LivePreview.recordFor(data.engineSource):null;
+  const duplicateSourceName=!!nativeRecord&&data.varName===nativeRecord.varName;
+  if(duplicateSourceName)warnings.push('Для нового варианта задайте имя переменной, отличающееся от исходного объекта.');
   const dynamicGeometry=functions.some(f=>EC.functionBox({name:f.name,values:{}})&&!EC.functionBox(f));
   if(dynamicGeometry) warnings.push('Для отображения и экспорта импортированной области замените выражения координат числовыми значениями.');
+  if(preservedMixins.length&&!window.LivePreview?.available) warnings.push('Для полного предпросмотра запустите start.bat.');
+  if(window.LivePreview?.available){$('code').textContent=LivePreview.exportCode(output,$('code').textContent);if(LivePreview.error)warnings.push(LivePreview.error);}
   $('warnings').textContent=warnings.join('\n');
-  const invalid=!data.sprite||dynamicGeometry||warnings.some(s=>/пустые|идентификатор/.test(s));
+  const invalid=!data.sprite||duplicateSourceName||dynamicGeometry||warnings.some(s=>/пустые|идентификатор/.test(s));
   $('copy').disabled=invalid;
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
   scheduleDraft();
@@ -1742,6 +1766,7 @@ function downloadProject() {
 }
 function importProject(data) {
   const normalized=EC.normalize(data);
+  if(normalized.engineSource&&window.LivePreview?.available&&!LivePreview.recordFor(normalized.engineSource))throw Error('Исходный игровой объект отсутствует в текущей сборке: '+normalized.engineSource.typeName);
   if(normalized.sprite) {
     const actual=exportsMap.find(s=>s.name===normalized.sprite.name);
     if(!actual) throw Error('Спрайт '+normalized.sprite.name+' отсутствует в загруженном sprites.ts. Сначала загрузите нужные файлы проекта.');
@@ -1780,7 +1805,7 @@ async function tryAutoLoadProject() {
         catch(e){toast('Черновик не восстановлен: '+e.message);selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}
       } else {
         const initial=gameEntities.find(e=>e.varName==='bench1');
-        if(initial) {$('gameEntity').value=initial.varName;importProject({...initial,sprite:exportsMap.find(s=>s.name===initial.spriteName)});history=[];future=[];generate();}
+        if(initial) {$('gameEntity').value=initial.varName;importProject({...initial,varName:initial.engineSource?initial.varName.replace(/[^\w$]/g,'_')+'Edited':initial.varName,strName:initial.engineSource?initial.strName+'-edited':initial.strName,sprite:exportsMap.find(s=>s.name===initial.spriteName)});history=[];future=[];generate();}
         else selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);
       }
       return;
@@ -1834,7 +1859,7 @@ function initEditor() {
       if(id==='spriteNudgeRight')$('ox').value=(Number($('ox').value)||0)-1;
       updateSpriteInfo();draw();generate();};
   }
-  $('playAnimation').onclick=()=>{if(animationPlaying){stopAnimation();return;}animationPlaying=true;animationStart=performance.now();$('playAnimation').textContent='Ⅱ';requestAnimationFrame(animate);};
+  $('playAnimation').onclick=()=>{if(window.LivePreview?.available){LivePreview.setState({playing:!LivePreview.state.playing});$('playAnimation').textContent=LivePreview.state.playing?'Ⅱ':'▶';return;}if(animationPlaying){stopAnimation();return;}animationPlaying=true;animationStart=performance.now();$('playAnimation').textContent='Ⅱ';requestAnimationFrame(animate);};
   $('fps').oninput=()=>{animationStart=performance.now();generate();};
   // File inputs continue to work even without the local server.
   $('projectFiles').onchange=async e=>{try{await loadProjectFiles(e.target.files);thumbnailCache.clear();$('sourceState').textContent=`● Папка проекта · ${exportsMap.length} спрайтов`;spriteDrafts.clear();if(exportsMap.length)selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}catch(error){toast(error.message);}};
@@ -1854,5 +1879,7 @@ function initEditor() {
   // Save synchronously on close: debounced changes must survive an immediate reload.
   window.addEventListener('beforeunload',()=>{try{const current=projectData();if(current.sprite)spriteDrafts.set(draftIdentity(current),current);localStorage.setItem(draftKey,JSON.stringify({current,drafts:Array.from(spriteDrafts)}));}catch(e){}});
   tryAutoLoadProject();
+  if(window.LivePreview?.available)LivePreview.init();
+  document.querySelectorAll('[data-inspector]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-inspector-panel]').forEach(panel=>panel.hidden=panel.dataset.inspectorPanel!==button.dataset.inspector);document.querySelectorAll('[data-inspector]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-selected',String(b===button));});document.querySelector('[data-inspector-panel="'+button.dataset.inspector+'"] details')?.setAttribute('open','');});
 }
 initEditor();
