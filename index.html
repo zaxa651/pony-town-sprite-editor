@@ -384,7 +384,7 @@ pre{
 <input id="jsonFile" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<div class="app">
+<div class="app" data-panel="canvas">
 
 <section class="left">
 
@@ -676,5 +676,6 @@ pre{
 <script src="generated/game-engine.js"></script>
 <script src="engine-preview.js"></script>
 <script src="editor.js"></script>
+<nav class="mobile-tabs" aria-label="Панели редактора"><button data-panel="library">Спрайты</button><button class="active" data-panel="canvas">Холст</button><button data-panel="settings">Настройки</button></nav>
 </body>
 </html>

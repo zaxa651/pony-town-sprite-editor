@@ -1864,6 +1864,7 @@ function initEditor() {
   // File inputs continue to work even without the local server.
   $('projectFiles').onchange=async e=>{try{await loadProjectFiles(e.target.files);thumbnailCache.clear();$('sourceState').textContent=`● Папка проекта · ${exportsMap.length} спрайтов`;spriteDrafts.clear();if(exportsMap.length)selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}catch(error){toast(error.message);}};
   new ResizeObserver(()=>resize()).observe($('canvasWrap'));
+  document.addEventListener('click',e=>{const button=e.target.closest('.mobile-tabs [data-panel]');if(!button)return;document.querySelector('.app').dataset.panel=button.dataset.panel;document.querySelectorAll('.mobile-tabs button').forEach(b=>b.classList.toggle('active',b===button));requestAnimationFrame(()=>{resize();if(button.dataset.panel==='canvas')fitView();});});
   window.addEventListener('keydown',e=> {
     if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;
     const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
