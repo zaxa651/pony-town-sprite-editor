@@ -1,0 +1,13 @@
+{
+  "name": "pony-town-sprite-editor-build",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "lodash": "4.18.1",
+    "rxjs": "7.8.2",
+    "file-saver": "2.0.5",
+    "webgl-debug": "2.0.1"
+  }
+}

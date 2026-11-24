@@ -1,0 +1,7 @@
+# Applied automatically when running Compose from the source checkout.
+# Release archives omit this file and use the static snapshot Dockerfile.
+services:
+  editor:
+    build:
+      additional_contexts:
+        game: ${GAME_PROJECT_PATH:-../game}

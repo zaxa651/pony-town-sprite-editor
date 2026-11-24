@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!compose.yaml
+!docker/
+!docker/package.json
+!docker/package-lock.json
+!docker/nginx.conf
+!engine-entry.ts
+!editor-core.js
+!engine-preview.js
+!editor.js
+!editor.css
+!index.html
+!scripts/
+!scripts/build-engine-preview.cjs
+!scripts/pack-site.cjs
