@@ -3,593 +3,182 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#1f1d1a">
+<link rel="icon" type="image/svg+xml" href="ui/icon.svg">
 <title>Pony Town Sprite Editor</title>
-
-<style>
-:root{
-  --bg:#17181d;
-  --panel:#20222a;
-  --panel2:#292c36;
-  --border:#3b3f4c;
-  --text:#e8eaf0;
-  --muted:#9da3b3;
-  --accent:#6aa8ff;
-  --ok:#8be08b;
-  --danger:#ff8080;
-  --grid:#303541;
-}
-
-*{box-sizing:border-box}
-
-html,body{
-  height:100%;
-  margin:0;
-}
-
-body{
-  background:var(--bg);
-  color:var(--text);
-  font:13px Segoe UI,Arial,sans-serif;
-  overflow:hidden;
-}
-
-button,input,select{
-  font:inherit;
-}
-
-button{
-  background:var(--accent);
-  border:0;
-  border-radius:5px;
-  padding:7px 10px;
-  cursor:pointer;
-  font-weight:600;
-  color:#07111f;
-}
-
-button.secondary{
-  background:var(--panel2);
-  color:var(--text);
-  border:1px solid var(--border);
-}
-
-button.danger{
-  background:#7c3030;
-  color:white;
-}
-
-button:hover{
-  filter:brightness(1.08);
-}
-
-button:active{
-  transform:translateY(1px);
-}
-
-.app{
-  height:100%;
-  display:grid;
-  grid-template-columns:300px minmax(420px,1fr) 360px;
-}
-
-.left,
-.right{
-  background:var(--panel);
-  overflow:auto;
-  padding:12px;
-}
-
-.left{
-  border-right:1px solid var(--border);
-}
-
-.right{
-  border-left:1px solid var(--border);
-}
-
-h1{
-  font-size:15px;
-  margin:0 0 4px;
-}
-
-h2{
-  font-size:11px;
-  text-transform:uppercase;
-  letter-spacing:.08em;
-  color:var(--accent);
-  margin:18px 0 8px;
-}
-
-.muted{
-  color:var(--muted);
-  font-size:11px;
-  line-height:1.4;
-}
-
-.row{
-  display:flex;
-  gap:7px;
-}
-
-.row>*{
-  flex:1;
-}
-
-input,
-select{
-  width:100%;
-  background:var(--panel2);
-  border:1px solid var(--border);
-  border-radius:4px;
-  color:var(--text);
-  padding:6px 7px;
-  outline:none;
-}
-
-input:focus,
-select:focus{
-  border-color:var(--accent);
-}
-
-label{
-  display:block;
-  color:var(--muted);
-  font-size:11px;
-  margin:7px 0 3px;
-}
-
-.toolbar{
-  display:flex;
-  gap:6px;
-  flex-wrap:wrap;
-  margin:8px 0;
-}
-
-.toolbar button{
-  font-size:11px;
-}
-
-#spriteList{
-  height:calc(100vh - 330px);
-  min-height:180px;
-  overflow:auto;
-  border:1px solid var(--border);
-  border-radius:5px;
-  background:#15161b;
-}
-
-.sprite{
-  display:flex;
-  align-items:center;
-  gap:7px;
-  padding:6px 8px;
-  border-bottom:1px solid #292c34;
-  cursor:pointer;
-  min-height:37px;
-}
-
-.sprite:hover{
-  background:#262a34;
-}
-
-.sprite.active{
-  background:#33415a;
-}
-
-.sprite .idx{
-  color:var(--muted);
-  width:48px;
-  min-width:48px;
-  font:11px Consolas,monospace;
-}
-
-.sprite .name{
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
-}
-
-#canvasWrap{
-  position:relative;
-  overflow:hidden;
-  background:#111319;
-  min-width:0;
-}
-
-#canvas{
-  width:100%;
-  height:100%;
-  display:block;
-  cursor:default;
-  touch-action:none;
-}
-
-#status{
-  position:absolute;
-  left:10px;
-  bottom:10px;
-  background:#101116dd;
-  border:1px solid var(--border);
-  padding:6px 8px;
-  border-radius:5px;
-  font:11px Consolas,monospace;
-  color:var(--muted);
-  pointer-events:none;
-  max-width:80%;
-}
-
-#coords{
-  position:absolute;
-  left:10px;
-  top:10px;
-  background:#101116dd;
-  border:1px solid var(--border);
-  padding:5px 8px;
-  border-radius:5px;
-  font:11px Consolas,monospace;
-  color:var(--accent);
-  pointer-events:none;
-}
-
-#zoom{
-  position:absolute;
-  right:10px;
-  top:10px;
-  background:#101116dd;
-  border:1px solid var(--border);
-  padding:5px 7px;
-  border-radius:5px;
-  color:var(--muted);
-  font:11px Consolas,monospace;
-  pointer-events:none;
-}
-
-.layer{
-  display:flex;
-  align-items:center;
-  gap:7px;
-  padding:6px 7px;
-  background:var(--panel2);
-  border:1px solid var(--border);
-  border-radius:5px;
-  margin-bottom:5px;
-  cursor:pointer;
-}
-
-.layer.active{
-  border-color:var(--accent);
-}
-
-.swatch{
-  width:10px;
-  height:10px;
-  min-width:10px;
-  border-radius:2px;
-  background:#fff;
-}
-
-.props{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:6px;
-}
-
-.props label{
-  margin:0;
-}
-
-.props input{
-  margin-top:3px;
-}
-
-pre{
-  white-space:pre-wrap;
-  word-break:break-word;
-  background:#111319;
-  border:1px solid var(--border);
-  border-radius:5px;
-  padding:9px;
-  max-height:280px;
-  overflow:auto;
-  font:11px/1.45 Consolas,monospace;
-}
-
-.badge{
-  display:inline-block;
-  font-size:10px;
-  padding:2px 5px;
-  border-radius:3px;
-  background:#3c4659;
-  color:#dbe5ff;
-  margin-left:4px;
-}
-
-.file{
-  margin-bottom:8px;
-}
-
-.file input{
-  font-size:11px;
-  padding:3px;
-}
-
-.help{
-  background:#1a1c22;
-  border:1px solid var(--border);
-  padding:8px;
-  border-radius:5px;
-  font-size:11px;
-  line-height:1.45;
-}
-
-.mini{
-  width:24px;
-  height:24px;
-  min-width:24px;
-  border:1px solid #3b3f4c;
-  border-radius:3px;
-  background:#15161b;
-  object-fit:contain;
-  image-rendering:pixelated;
-}
-
-.file-status{
-  margin-top:3px;
-  color:var(--muted);
-  font-size:10px;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-
-.empty{
-  color:var(--muted);
-  padding:12px;
-  text-align:center;
-  font-size:11px;
-}
-
-
-/* Game-function selector */
-.function-panel{background:#1a1c22;border:1px solid var(--border);border-radius:5px;padding:8px;margin-top:8px}
-.function-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:end;margin-bottom:6px}
-.function-list{display:flex;flex-direction:column;gap:5px;margin-top:7px}
-.function-item{position:relative;display:flex;align-items:center;gap:6px;padding:6px 7px;background:var(--panel2);border:1px solid var(--border);border-radius:5px;cursor:pointer}
-.function-item.active{border-color:var(--accent)}
-.function-item .remove{margin-left:auto;padding:3px 7px;background:#713737;color:#fff}
-.tooltip{position:fixed;z-index:10000;max-width:340px;background:#0d0e12;color:#e8eaf0;border:1px solid var(--accent);border-radius:5px;padding:7px 9px;font:11px/1.4 Segoe UI,Arial,sans-serif;box-shadow:0 8px 25px #0008;pointer-events:none;opacity:0;transition:opacity .08s}
-.tooltip.show{opacity:1}
-
-@media(max-width:1100px){
-  .app{
-    grid-template-columns:260px minmax(350px,1fr) 320px;
-  }
-}
-
-@media(max-width:850px){
-  .app{
-    grid-template-columns:220px minmax(300px,1fr) 280px;
-  }
-}
-</style>
+<link rel="preload" href="ui/fonts/handjet-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ui/icons.css">
 <link rel="stylesheet" href="editor.css">
 </head>
 
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><div><strong>SPRITE EDITOR <span style="color:var(--accent)">/ COLLISIONS</span></strong><small>Спрайты, геометрия и поведение объектов</small></div><span class="pill">ENGINE · 32 × 24 PX</span></div>
-  <div class="top-actions"><span id="saveState" class="save-state">Автосохранение включено</span><button class="secondary" id="undoBtn" title="Отменить · Ctrl+Z">↶<span class="undo-label"> Отмена</span></button><button class="secondary" id="redoBtn" title="Повторить · Ctrl+Y">↷</button><button class="secondary" id="importBtn">Открыть JSON</button><button id="saveBtn">Сохранить</button></div>
+  <div class="brand"><img src="ui/icon.svg" width="32" height="32" alt="Pony Town Sprite Editor"></div>
+  <div class="object-title"><strong id="spriteTitle">Редактор коллизий</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small></div>
+  <div class="top-actions">
+    <span id="saveState" class="save-state">Автосохранение включено</span>
+    <button class="square" id="undoBtn" title="Отменить · Ctrl+Z" aria-label="Отменить"><i class="icon i-undo" aria-hidden="true"></i></button>
+    <button class="square" id="redoBtn" title="Повторить · Ctrl+Y" aria-label="Повторить"><i class="icon i-redo" aria-hidden="true"></i></button>
+    <button id="importBtn" title="Открыть JSON" aria-label="Открыть JSON"><i class="icon i-folder" aria-hidden="true"></i><span>Открыть JSON</span></button>
+    <button class="primary" id="saveBtn" title="Сохранить JSON · Ctrl+S" aria-label="Сохранить"><i class="icon i-save" aria-hidden="true"></i><span>Сохранить</span></button>
+  </div>
 </header>
 <input id="jsonFile" type="file" accept=".json,application/json" hidden>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <div class="app" data-panel="canvas">
 
-<section class="left">
+<section class="left" aria-label="Библиотека">
+  <h1 class="logo"><span class="logo-text">Pony Town Sprite Editor</span></h1>
 
-  <h1>Visual Entity Editor</h1>
-
-  <div class="muted">
-    Редактор entity, sprite, palette и collision regions.
+  <div id="gameEntityPanel" hidden>
+    <div class="section-head"><h2><label for="gameEntity">Объект из игры</label></h2><span id="entityCount"></span></div>
+    <div class="search-field"><i class="icon i-search" aria-hidden="true"></i><input id="entitySearch" placeholder="lantern, torch, tree…" aria-label="Поиск объекта" spellcheck="false"></div>
+    <select id="gameEntity"><option value="">Выберите объект игры…</option></select>
+    <div id="entityFeatures" class="settings-note">Загружаются игровые функции отрисовки и поведения.</div>
   </div>
 
-  <div id="sourceState" class="source-state" role="status">Подключение к спрайтам проекта…</div>
-  <details><summary>Файлы и папка проекта</summary>
+  <div class="section-head sprites-head"><h2><label for="search">Спрайты</label></h2><button id="allBtn" class="link">Показать все</button><span id="spriteCount"></span></div>
+  <div class="search-field"><i class="icon i-search" aria-hidden="true"></i><input id="search" placeholder="bench, grass, stone, table…" spellcheck="false"><button id="clearBtn" class="bare" title="Очистить поиск" aria-label="Очистить поиск"><i class="icon i-close" aria-hidden="true"></i></button></div>
 
+  <div id="spriteList"><div class="empty">Загрузите sprites.ts</div></div>
+
+  <div class="library-foot">
+    <details><summary><i class="icon i-folder" aria-hidden="true"></i>Файлы и папка проекта</summary>
   <div class="file">
-    <label>generated/sprites.ts</label>
+    <label for="tsFile">generated/sprites.ts</label>
     <input id="tsFile" type="file" accept=".ts,.txt,.js">
     <div id="tsStatus" class="file-status">не загружен</div>
   </div>
 
   <div class="file">
-    <label>pony.png (sprites)</label>
+    <label for="png1File">pony.png (sprites)</label>
     <input id="png1File" type="file" accept="image/png,image/webp,image/jpeg">
     <div id="png1Status" class="file-status">не загружен</div>
   </div>
 
   <div class="file">
-    <label>pony2.png (packed R/G/B channels)</label>
+    <label for="png2File">pony2.png (packed R/G/B channels)</label>
     <input id="png2File" type="file" accept="image/png,image/webp,image/jpeg">
     <div id="png2Status" class="file-status">не загружен</div>
   </div>
 
   <div class="file">
-    <label>pony2a.png (packed layer 3)</label>
+    <label for="png3File">pony2a.png (packed layer 3)</label>
     <input id="png3File" type="file" accept="image/png,image/webp,image/jpeg">
     <div id="png3Status" class="file-status">не загружен</div>
   </div>
 
   <div class="file">
-    <label>Проект целиком</label>
+    <label for="projectFiles">Проект целиком</label>
     <input id="projectFiles" type="file" webkitdirectory directory multiple>
     <div id="projectStatus" class="file-status">можно выбрать папку проекта</div>
   </div>
-
-  </details><div class="search-head"><h2>Библиотека спрайтов</h2><span id="spriteCount"></span></div>
-  <div id="gameEntityPanel" hidden><label for="gameEntity">Объект из игры</label><input id="entitySearch" placeholder="Поиск: lantern, torch, tree…" aria-label="Поиск объекта"><select id="gameEntity"><option value="">Выберите объект игры…</option></select><div id="entityFeatures" class="settings-note">Загружаются игровые функции отрисовки и поведения.</div></div>
-
-  <input
-    id="search"
-    placeholder="bench, grass, stone, table..."
-    spellcheck="false"
-  >
-
-  <div class="toolbar">
-    <button id="allBtn">Все</button>
-    <button class="secondary" id="clearBtn">Очистить поиск</button>
+    </details>
+    <div id="sourceState" class="source-state" role="status">Подключение к спрайтам проекта…</div>
   </div>
-
-  <div id="spriteList">
-    <div class="empty">Загрузите sprites.ts</div>
-  </div>
-
 </section>
 
 
 <main id="canvasWrap">
+  <div class="tool-rail" role="toolbar" aria-label="Инструменты холста">
+    <button id="selectTool" class="tool active" title="Выбор и перемещение · V" aria-label="Выбор"><i class="icon i-cursor" aria-hidden="true"></i></button>
+    <button id="drawTool" class="tool" title="Нарисовать выбранную форму · R" aria-label="Рисовать"><i class="icon i-draw" aria-hidden="true"></i></button>
+    <span class="separator"></span>
+    <button id="fitView" class="tool" title="Показать объект целиком · F" aria-label="Вписать"><i class="icon i-fit" aria-hidden="true"></i></button>
+    <button id="zoomIn" class="tool" title="Увеличить" aria-label="Увеличить"><i class="icon i-plus" aria-hidden="true"></i></button>
+    <button id="zoomOut" class="tool" title="Уменьшить" aria-label="Уменьшить"><i class="icon i-minus" aria-hidden="true"></i></button>
+    <button id="zoomReset" class="tool" title="Масштаб 100%">100%</button>
+    <button id="helpBtn" class="tool" title="Управление и клавиши · ?" aria-label="Справка по клавишам"><i class="icon i-help" aria-hidden="true"></i></button>
+    <button id="viewToggle" class="view-toggle" aria-expanded="false" aria-controls="viewBar"><i class="icon i-eye" aria-hidden="true"></i>Вид</button>
+  </div>
 
-  <canvas id="canvas" tabindex="0" aria-label="Холст редактора коллизий"></canvas>
-  <div class="canvas-tools" role="toolbar" aria-label="Инструменты холста">
-    <button id="selectTool" class="active" title="Выбор и перемещение · V">↖ Выбор</button><button class="secondary" id="drawTool" title="Нарисовать выбранную форму · R">▭ Рисовать</button><span class="separator"></span>
-    <button class="secondary" id="fitView" title="Показать объект целиком · F">Вписать</button><button class="secondary" id="zoomOut" aria-label="Уменьшить">−</button><button class="secondary" id="zoomReset">100%</button><button class="secondary" id="zoomIn" aria-label="Увеличить">+</button>
+  <div class="view-bar" id="viewBar">
     <select id="gridMode" aria-label="Сетка"><option value="tile">Тайлы 32 × 24</option><option value="pixel">Пиксели</option><option value="none">Без сетки</option></select>
     <select id="snap" aria-label="Привязка"><option value="1">Шаг 1 px</option><option value="4">Шаг 4 px</option><option value="tile">К тайлам</option></select>
-  </div>
-  <div class="canvas-title"><strong id="spriteTitle">Редактор коллизий</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small><div class="legend"><span><i style="background:#ff8895"></i>Коллизия</span><span><i style="background:#83d9bb"></i>Платформа</span><span><i style="background:#79b9ff"></i>Взаимодействие</span></div></div>
-  <div class="view-options"><label><input id="showRegions" type="checkbox" checked>Области</label><label><input id="showMask" type="checkbox">Маска движения</label><label><input id="flying" type="checkbox">В полёте</label><label><input id="showLabels" type="checkbox" checked>Подписи</label><label><input id="lockSprite" type="checkbox" checked>Закрепить спрайт</label></div>
-
-  <div id="coords">X: 0, Y: 0</div>
-
-  <div id="zoom">
-    Колесо = zoom · Shift+колесо = X · Alt+колесо = Y · Space+drag = pan
+    <label class="chip" title="Показывать области"><input id="showRegions" type="checkbox" checked><i class="icon i-tiles" aria-hidden="true"></i><span>Области</span></label>
+    <label class="chip" title="Маска движения с учётом размера персонажа"><input id="showMask" type="checkbox"><i class="icon i-mask" aria-hidden="true"></i><span>Маска</span></label>
+    <label class="chip" title="Проверять маску для персонажа в полёте"><input id="flying" type="checkbox"><i class="icon i-fly" aria-hidden="true"></i><span>Полёт</span></label>
+    <label class="chip" title="Подписи областей на холсте"><input id="showLabels" type="checkbox" checked><i class="icon i-label" aria-hidden="true"></i><span>Подписи</span></label>
+    <label class="chip" title="Закрепить спрайт: снимите, чтобы двигать его мышью"><input id="lockSprite" type="checkbox" checked><i class="icon i-lock" aria-hidden="true"></i><span>Закрепить</span></label>
   </div>
 
-  <div id="status">
-    Загрузите sprites.ts и PNG файлы
-  </div>
+  <div class="stage"><canvas id="canvas" tabindex="0" aria-label="Холст редактора коллизий"></canvas></div>
 
+  <div class="status-bar">
+    <div id="coords">X: 0, Y: 0</div>
+    <div id="status">Загрузите sprites.ts и PNG файлы</div>
+    <div id="zoom">Масштаб 100%</div>
+  </div>
 </main>
 
 
-<section class="right">
+<section class="right" aria-label="Настройка объекта">
+  <div class="inspector-tabs" role="tablist" aria-label="Настройки редактора"><button data-inspector="geometry" class="active" role="tab" aria-selected="true">Коллизии</button><button data-inspector="scene" role="tab" aria-selected="false">Сцена</button><button data-inspector="behavior" role="tab" aria-selected="false">Предмет и свет</button></div>
 
-  <div class="subhead"><h1>Настройка объекта</h1><span class="pill">ENTITY</span></div>
+  <div class="inspector-body">
   <div id="entityOrigin" class="settings-note"></div>
-  <div class="inspector-tabs" role="tablist" aria-label="Настройки редактора"><button data-inspector="geometry" class="active" role="tab" aria-selected="true">Коллизии</button><button data-inspector="scene" role="tab" aria-selected="false">Сцена</button><button data-inspector="behavior" role="tab" aria-selected="false">Предмет / свет</button></div>
-  <div data-inspector-panel="scene" hidden>
-  <details class="preview-controls" open><summary>Игровой предпросмотр</summary>
+
+  <div data-inspector-panel="scene" class="preview-controls" hidden>
     <label>Режим<select data-preview="mode" id="previewMode"><option value="object">На земле</option><option value="pony">У пони во рту</option><option value="bat">В лапах летучей мыши</option><option value="walk">Проверить проход персонажем</option></select></label>
     <div class="props"><label>Сезон<select data-preview="season"><option value="1">Лето</option><option value="2">Осень</option><option value="4">Зима</option><option value="8">Весна</option></select></label><label>Поза персонажа<select data-preview="pose"><option value="stand">Стоит</option><option value="trot">Идёт</option><option value="sit">Сидит</option><option value="lie">Лежит</option></select></label></div>
-    <label>День → ночь<input data-preview="night" type="range" min="0" max="1" step=".01" value=".35"></label>
-    <label>Время анимации <span id="previewTimeLabel">0.00 s</span><input data-preview="time" type="range" min="0" max="10" step=".01" value="0"></label><button id="previewStep" class="secondary">Следующий кадр</button>
-    <label>Окружение<select data-preview="floor"><option value="studio">Студия / сетка</option><option value="grass">Трава из игры</option><option value="stone">Камень из игры</option><option value="snow">Снег из игры</option><option value="water">Вода из игры</option></select></label><label><input type="checkbox" data-preview="showMinimap">Мини-карта объекта</label>
-    <div class="preview-checks"><label><input type="checkbox" data-preview="playing" checked>Движение и анимация</label><label><input type="checkbox" data-preview="light" checked>Свет включён</label><label><input type="checkbox" data-preview="glow" checked>Светящийся спрайт</label><label><input type="checkbox" data-preview="shadow" checked>Тени</label><label><input type="checkbox" data-preview="facingRight">Зеркально</label><label><input type="checkbox" data-preview="halfWalls">Половина стены</label><label><input type="checkbox" data-preview="water">На воде</label><label><input type="checkbox" data-preview="reflection">Отражение</label><label><input type="checkbox" data-preview="outline">Контур</label><label><input type="checkbox" data-preview="showBounds">Границы и радиус света</label><label><input type="checkbox" data-preview="showGrip" checked>Точка захвата</label><label><input type="checkbox" data-preview="fly">Персонаж в полёте</label></div>
-    <div class="props"><label>Масштаб предмета в руках<input data-preview="itemScale" type="number" min=".1" max="4" step=".1" value="1"></label><label>Состояние анимации<input data-preview="animation" type="number" min="0" max="15" value="1"></label><label>Наклон головы<input data-preview="headTilt" type="number" min="-5" max="5" value="0"></label><label>Подъём кроны / прозрачность<input data-preview="cover" type="range" min="0" max="1" step=".01" value="0"></label><label>Кадр набора тайлов<input data-preview="spriteIndex" type="number" min="0" value="0"></label><label>Высота паука<input data-preview="spiderHeight" type="number" min="0" max="256" value="48"></label></div>
+    <label>День → ночь<span class="night-range"><i class="icon i-sun" aria-hidden="true"></i><input data-preview="night" type="range" min="0" max="1" step=".01" value=".35"><i class="icon i-moon" aria-hidden="true"></i></span></label>
+    <label><span class="label-line">Время анимации <span id="previewTimeLabel">0.00 s</span></span><input data-preview="time" type="range" min="0" max="10" step=".01" value="0"></label>
+    <div class="button-row"><button id="previewStep"><i class="icon i-step" aria-hidden="true"></i>Следующий кадр</button><button id="previewReset" title="Вернуть анимацию в начало и вписать объект">Сначала</button></div>
+    <label>Окружение<select data-preview="floor"><option value="studio">Студия / сетка</option><option value="grass">Трава из игры</option><option value="stone">Камень из игры</option><option value="snow">Снег из игры</option><option value="water">Вода из игры</option></select></label>
+    <h2>Показывать</h2>
+    <div class="preview-checks"><label><input type="checkbox" data-preview="playing" checked>Движение</label><label><input type="checkbox" data-preview="light" checked>Свет включён</label><label><input type="checkbox" data-preview="glow" checked>Свечение</label><label><input type="checkbox" data-preview="shadow" checked>Тени</label><label><input type="checkbox" data-preview="facingRight">Зеркально</label><label><input type="checkbox" data-preview="halfWalls">Половина стены</label><label><input type="checkbox" data-preview="water">На воде</label><label><input type="checkbox" data-preview="reflection">Отражение</label><label><input type="checkbox" data-preview="outline">Контур</label><label><input type="checkbox" data-preview="showBounds">Границы света</label><label><input type="checkbox" data-preview="showGrip" checked>Точка захвата</label><label><input type="checkbox" data-preview="fly">Полёт персонажа</label><label><input type="checkbox" data-preview="showMinimap">Мини-карта</label></div>
+    <h2>Параметры</h2>
+    <div class="props"><label>Масштаб предмета<input data-preview="itemScale" type="number" min=".1" max="4" step=".1" value="1"></label><label>Состояние анимации<input data-preview="animation" type="number" min="0" max="15" value="1"></label><label>Наклон головы<input data-preview="headTilt" type="number" min="-5" max="5" value="0"></label><label>Кадр набора тайлов<input data-preview="spriteIndex" type="number" min="0" value="0"></label><label>Высота паука<input data-preview="spiderHeight" type="number" min="0" max="256" value="48"></label><label>Подъём кроны<input data-preview="cover" type="range" min="0" max="1" step=".01" value="0"></label></div>
     <details><summary>Указатель</summary><div class="props"><label>Поворот (0/1)<input data-preview="signRotation" type="number" min="0" max="1" value="0"></label><label>Запад<input data-preview="signWest" value="0,1"></label><label>Восток<input data-preview="signEast" value="2"></label><label>Север<input data-preview="signNorth" value="0"></label><label>Юг<input data-preview="signSouth" value="0"></label></div></details>
-    <div class="toolbar"><button id="previewReset" class="secondary">↺ Сначала / вписать</button></div><div id="runtimeStatus" class="settings-note" role="status">Подготовка игрового предпросмотра…</div>
-  </details>
-  </div><div data-inspector-panel="behavior" hidden>
-  <details class="preview-controls"><summary>Захват предмета и источник света</summary>
-    <div class="toolbar"><button id="addPickable" class="secondary">Добавить захват</button><button id="addPreviewLight" class="secondary">Добавить свет</button></div>
-    <div class="props"><label>pickableX<input data-behavior="pickable.x" type="number"></label><label>pickableY<input data-behavior="pickable.y" type="number"></label><label>Лапы: grip X<input data-behavior="pickable.batGrip.x" type="number"></label><label>Лапы: grip Y<input data-behavior="pickable.batGrip.y" type="number"></label></div>
-    <label><input data-behavior="light.enabled" type="checkbox">Источник света у объекта</label><label>Цвет<input data-behavior="light.color" type="color" value="#ffc36e"></label>
-    <label><input data-behavior="autoLight" type="checkbox">Включать свет ночью (OnOff)</label><label>Порядок отрисовки (order)<input data-behavior="order" type="number" value="0"></label>
-    <div class="props"><label>Свет dx<input data-behavior="light.dx" type="number"></label><label>Свет dy<input data-behavior="light.dy" type="number"></label><label>Ширина<input data-behavior="light.w" type="number" min="1"></label><label>Высота<input data-behavior="light.h" type="number" min="1"></label></div>
-    <div class="settings-note">Изменения захвата и света сохраняются в JSON и экспортируются в код. Режим сцены служит для проверки.</div>
-  </details>
-  </div><div data-inspector-panel="geometry">
-  <div id="animationPanel" class="animation-panel" hidden><button id="playAnimation" class="secondary">▶</button><label>FPS <input id="fps" type="number" min="1" max="60" value="8"></label><span id="frameLabel" class="muted"></span></div>
-
-  <div class="row">
-
-    <div>
-      <label>Переменная</label>
-      <input id="varName" value="bench1">
-    </div>
-
-    <div>
-      <label>ID</label>
-      <input id="strName" value="bench-1">
-    </div>
-
+    <div id="runtimeStatus" class="settings-note" role="status">Подготовка игрового предпросмотра…</div>
   </div>
 
+  <div data-inspector-panel="behavior" class="preview-controls" hidden>
+    <h2>Захват предмета</h2>
+    <div class="props"><label>pickableX<input data-behavior="pickable.x" type="number"></label><label>pickableY<input data-behavior="pickable.y" type="number"></label><label>Лапы: grip X<input data-behavior="pickable.batGrip.x" type="number"></label><label>Лапы: grip Y<input data-behavior="pickable.batGrip.y" type="number"></label></div>
+    <div class="button-row"><button id="addPickable">Добавить захват</button></div>
+    <h2>Источник света</h2>
+    <label><input data-behavior="light.enabled" type="checkbox">Источник света у объекта</label>
+    <label><input data-behavior="autoLight" type="checkbox">Включать свет ночью (OnOff)</label>
+    <div class="props"><label>Свет dx<input data-behavior="light.dx" type="number"></label><label>Свет dy<input data-behavior="light.dy" type="number"></label><label>Ширина<input data-behavior="light.w" type="number" min="1"></label><label>Высота<input data-behavior="light.h" type="number" min="1"></label><label>Цвет<input data-behavior="light.color" type="color" value="#ffc36e"></label><label>Порядок (order)<input data-behavior="order" type="number" value="0"></label></div>
+    <div class="button-row"><button id="addPreviewLight"><i class="icon i-sun" aria-hidden="true"></i>Добавить свет</button></div>
+    <div class="settings-note">Изменения захвата и света сохраняются в JSON и экспортируются в код. Режим сцены служит для проверки.</div>
+  </div>
 
-  <div class="row">
+  <div data-inspector-panel="geometry">
+    <div id="animationPanel" class="animation-panel" hidden><button id="playAnimation" class="square" aria-label="Анимация: пуск или пауза">▶</button><label class="prefix">FPS<input id="fps" type="number" min="1" max="60" value="8"></label><span id="frameLabel" class="muted"></span></div>
 
-    <div>
-      <label>Тип регистрации</label>
-
-      <select id="regType">
+    <div class="props">
+      <label>Переменная<input id="varName" value="bench1" spellcheck="false"></label>
+      <label>ID<input id="strName" value="bench-1" spellcheck="false"></label>
+      <label>Тип регистрации<select id="regType">
         <option value="doodad">doodad</option>
         <option value="collectable">collectable</option>
         <option value="flatCollectable">flatCollectable</option><option value="decal">decal</option><option value="decalOffset">decalOffset</option>
         <option value="registerMix">registerMix</option>
-      </select>
+      </select></label>
+      <label>Вариант палитры (slot)<input id="paletteIdx" type="number" value="0" min="0" step="1"></label>
     </div>
 
-    <div>
-      <label>Вариант палитры (slot)</label>
-      <input
-        id="paletteIdx"
-        type="number"
-        value="0"
-        min="0"
-        step="1"
-      >
+    <h2>Положение спрайта</h2>
+    <div class="props"><label class="prefix wide">ox<input id="ox" type="number" value="0" step="1"></label><label class="prefix wide">oy<input id="oy" type="number" value="0" step="1"></label></div>
+    <div class="button-row anchor-row">
+      <button id="anchorCenter" title="Точка (0, 0) по центру спрайта по X">Центр X</button>
+      <button id="anchorBottom" title="Точка (0, 0) внизу спрайта">Низ</button>
+      <button id="anchorReset" title="Вернуть исходное положение">Сбросить</button>
+      <button id="spriteNudgeLeft" title="Сдвинуть спрайт влево на 1 px" aria-label="Сдвинуть спрайт влево на 1 px">←1</button>
+      <button id="spriteNudgeRight" title="Сдвинуть спрайт вправо на 1 px" aria-label="Сдвинуть спрайт вправо на 1 px">1→</button>
     </div>
 
-  </div>
+    <h2>Области</h2>
+    <div class="legend"><span><i style="background:#ff8895"></i>Коллизия</span><span><i style="background:#83d9bb"></i>Платформа</span><span><i style="background:#79b9ff"></i>Взаимодействие</span></div>
+    <div id="layers"></div>
+    <div class="button-row"><button id="duplicateRegion">Дублировать</button><button id="deleteRegion" class="danger">Удалить</button></div>
+    <div id="selectedProps">Выберите область на холсте или в списке.</div>
 
-
-  <h2>Положение спрайта</h2>
-
-  <div class="props">
-
-    <label>
-      ox
-      <input id="ox" type="number" value="0" step="1">
-    </label>
-
-    <label>
-      oy
-      <input id="oy" type="number" value="0" step="1">
-    </label>
-
-  </div>
-
-  <div class="toolbar">
-
-    <button class="secondary" id="anchorCenter">
-      Центр X
-    </button>
-
-    <button class="secondary" id="anchorBottom">
-      Низ
-    </button>
-
-  </div>
-
-  <div class="toolbar">
-    <button class="secondary" id="anchorReset">Сбросить</button>
-    <button class="secondary" id="spriteNudgeLeft">← 1px</button>
-    <button class="secondary" id="spriteNudgeRight">1px →</button>
-  </div>
-  <div class="help">
-    Снимите «Закрепить спрайт», чтобы двигать его мышью. Оранжевая точка — (0, 0) объекта. Все области заданы в пикселях относительно неё.
-  </div>
-
-
-  <h2>Области (Collision Regions)</h2>
-
-  <div id="layers"></div><div class="region-actions"><button id="duplicateRegion" class="secondary">Дублировать</button><button id="deleteRegion" class="secondary">Удалить</button></div>
-  <div id="selectedProps" class="help">Выберите область на холсте или в списке.</div>
-
-  <div class="function-panel">
-    <label>Форма Collision / области</label>
-    <select id="collisionShape" data-tip="Выбирает реальные формы из entity-кода: Rect, Rounded, taper, skew и triangle.">
+    <h2>Новая область</h2>
+    <div class="shape-row"><select id="collisionShape" aria-label="Форма новой области" data-tip="Выбирает реальные формы из entity-кода: Rect, Rounded, taper, skew и triangle.">
       <option value="colliderRect">Rect</option>
       <option value="colliderRound">Rounded</option>
       <option value="taperColliderSE">Taper SE</option>
@@ -603,79 +192,66 @@ pre{
       <option value="walkable">Walkable Platform</option>
       <option value="interact">Interact</option>
       <option value="trigger">Item Trigger</option><option value="zone">Trigger Zone</option><option value="cover">Cover / затенение</option><option value="bounds">Render Bounds</option>
-    </select>
+    </select><button id="addShape">Добавить</button></div>
     <div class="props">
-      <label>x<input id="shapeX" type="number" value="-20"></label>
-      <label>y<input id="shapeY" type="number" value="-4"></label>
-      <label>w<input id="shapeW" type="number" min="1" value="40"></label>
-      <label>h<input id="shapeH" type="number" min="1" value="8"></label>
+      <label class="prefix">x<input id="shapeX" type="number" value="-20"></label>
+      <label class="prefix">y<input id="shapeY" type="number" value="-4"></label>
+      <label class="prefix">w<input id="shapeW" type="number" min="1" value="40"></label>
+      <label class="prefix">h<input id="shapeH" type="number" min="1" value="8"></label>
     </div>
     <div class="props" id="shapeExtra"></div>
-    <div class="toolbar"><button id="addShape">+ Добавить форму</button></div>
-    <div class="muted">Выберите форму и нажмите «Рисовать», чтобы задать её на холсте. Геометрия сегментов совпадает с движком.</div>
-  </div>
+    <div class="settings-note">Или нажмите «Рисовать» (R) и протяните мышью по холсту. Координаты заданы в пикселях от точки (0, 0).</div>
 
-  <details><summary>Дополнительные игровые функции</summary><div class="function-panel">
-    <label>Игровые функции / Mixins</label>
-    <div class="row">
-      <select id="functionSelect" data-tip="Выбирает реальную функцию из исходного entity-кода. Наведи курсор — получишь краткое описание."></select>
-      <button id="addFunction">+ Добавить</button>
+    <div class="folds">
+    <details><summary>Дополнительные игровые функции</summary>
+      <div class="shape-row"><select id="functionSelect" aria-label="Игровая функция" data-tip="Выбирает реальную функцию из исходного entity-кода. Наведи курсор — получишь краткое описание."></select><button id="addFunction">Добавить</button></div>
+      <div id="functionList" class="function-list"></div>
+    </details>
+    <details><summary>Справочник API</summary>
+      <div class="function-list" id="apiList"></div>
+      <div class="settings-note">createPalette / setPaletteManager / fakePaletteManager — это инфраструктура paletteManager из исходника, поэтому они показываются как справочник и не подмешиваются в entity-конструктор.</div>
+    </details>
     </div>
-    <div id="functionList" class="function-list"></div>
+
+    <div class="code-head"><h2>Код для entities.ts</h2><button id="copy">Копировать</button></div>
+    <div id="warnings" class="warnings" role="status"></div><pre id="code" tabindex="0" aria-label="Код для entities.ts">// загрузите файлы</pre>
+    <div class="button-row"><button id="download"><i class="icon i-save" aria-hidden="true"></i>Сохранить JSON</button></div>
   </div>
-
-  </details><details><summary>Справочник API</summary><div class="function-panel">
-    <label>Служебный API</label>
-    <div class="function-list" id="apiList"></div>
-    <div class="muted">createPalette / setPaletteManager / fakePaletteManager — это инфраструктура paletteManager из исходника, поэтому они показываются как справочник и не подмешиваются в entity-конструктор.</div>
   </div>
-
-
-  </details>
-
-
-  <h2>Генератор кода</h2>
-
-  <div class="toolbar">
-
-    <button id="copy">
-      📋 Copy code
-    </button>
-
-    <button class="secondary" id="download">
-      💾 Save JSON
-    </button>
-
-  </div>
-
-  <div id="warnings" class="warnings" role="status"></div><pre id="code">// загрузите файлы</pre>
-
-
-  <h2>Управление</h2>
-
-  <div class="help">
-    <b>ЛКМ</b> — выбрать / перетащить область, спрайт или Anchor<br>
-    <b>Уголок</b> — resize<br>
-    <b>Space + drag</b> — камера<br>
-    <b>Средняя кнопка + drag</b> — камера<br>
-    <b>Колесо</b> — масштаб вокруг курсора<br>
-    <b>Shift + колесо</b> — камера X<br>
-    <b>Alt + колесо</b> — камера Y<br>
-    <b>Del</b> — удалить область<br>
-    <b>Shift + стрелки</b> — точное перемещение выбранной области или спрайта 1 px<br>
-    <b>Ctrl + Z</b> — Undo<br>
-    <b>Ctrl + Y</b> — Redo<br><b>R / V</b> — рисование / выбор<br><b>F</b> — вписать объект<br><b>Ctrl + D</b> — дублировать область<br><b>Ctrl + S</b> — сохранить JSON
-  </div>
-
-</div></section>
+</section>
 
 </div>
 
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="dialog-head"><h2 id="helpTitle">Управление</h2><form method="dialog"><button class="square" title="Закрыть · Esc" aria-label="Закрыть"><i class="icon i-close" aria-hidden="true"></i></button></form></div>
+  <dl class="keys">
+    <div><dt><kbd>V</kbd></dt><dd>выбор и перемещение</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>рисовать область</dd></div>
+    <div><dt><kbd>F</kbd></dt><dd>вписать объект</dd></div>
+    <div><dt><kbd>Del</kbd></dt><dd>удалить область</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>отменить рисование</dd></div>
+    <div><dt><kbd>Стрелки</kbd></dt><dd>сдвиг области на 1 px</dd></div>
+    <div><dt><kbd>Shift + стрелки</kbd></dt><dd>точный сдвиг области или спрайта на 1 px</dd></div>
+    <div><dt><kbd>Ctrl + Z</kbd></dt><dd>отменить</dd></div>
+    <div><dt><kbd>Ctrl + Y</kbd></dt><dd>повторить</dd></div>
+    <div><dt><kbd>Ctrl + D</kbd></dt><dd>дублировать область</dd></div>
+    <div><dt><kbd>Ctrl + S</kbd></dt><dd>сохранить JSON</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>открыть эту справку</dd></div>
+    <div><dt><kbd>ЛКМ</kbd></dt><dd>выбрать или перетащить область, спрайт, точку (0, 0)</dd></div>
+    <div><dt><kbd>Уголок области</kbd></dt><dd>изменить размер</dd></div>
+    <div><dt><kbd>Space + мышь</kbd></dt><dd>двигать камеру</dd></div>
+    <div><dt><kbd>Средняя кнопка</kbd></dt><dd>двигать камеру</dd></div>
+    <div><dt><kbd>Колесо</kbd></dt><dd>масштаб вокруг курсора</dd></div>
+    <div><dt><kbd>Shift + колесо</kbd></dt><dd>камера по X</dd></div>
+    <div><dt><kbd>Alt + колесо</kbd></dt><dd>камера по Y</dd></div>
+    <div><dt><kbd>W A S D</kbd></dt><dd>ходить персонажем в режиме прохода</dd></div>
+  </dl>
+</dialog>
 
 <script src="editor-core.js"></script>
 <script src="generated/game-engine.js"></script>
 <script src="engine-preview.js"></script>
 <script src="editor.js"></script>
-<nav class="mobile-tabs" aria-label="Панели редактора"><button data-panel="library">Спрайты</button><button class="active" data-panel="canvas">Холст</button><button data-panel="settings">Настройки</button></nav>
+<nav class="mobile-tabs" aria-label="Панели редактора"><button data-panel="library"><i class="icon i-tiles" aria-hidden="true"></i>Спрайты</button><button class="active" data-panel="canvas"><i class="icon i-draw" aria-hidden="true"></i>Холст</button><button data-panel="settings"><i class="icon i-sliders" aria-hidden="true"></i>Настройки</button></nav>
 </body>
 </html>

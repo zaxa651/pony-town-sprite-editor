@@ -1428,6 +1428,7 @@ const SHAPE_NAMES = {
   taperColliderSE:'Taper SE',taperColliderSW:'Taper SW',taperColliderNE:'Taper NE',taperColliderNW:'Taper NW',
   skewColliderNE:'Skew NE',skewColliderNW:'Skew NW',triangleColliderNE:'Triangle NE',triangleColliderNW:'Triangle NW'
 };
+function paletteCount(n) {return n+' '+({one:'палитра',few:'палитры'}[new Intl.PluralRules('ru').select(n)]||'палитр');}
 function toast(message) {
   $('toast').textContent=message; $('toast').hidden=false;
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,3000);
@@ -1474,7 +1475,7 @@ function scheduleDraft() {
 function updateSpriteInfo() {
   const s=selectedSprite, sp=currentSprite();
   $('spriteTitle').textContent=s?s.name:'Редактор коллизий';
-  $('spriteMeta').textContent=sp?`${sp.w} × ${sp.h} px · ${s.sheet?'палитровый атлас':'RGBA-атлас'} · ${s.paletteIds?.length||1} палитр`:'Выберите объект в библиотеке слева';
+  $('spriteMeta').textContent=sp?`${sp.w} × ${sp.h} px · ${s.sheet?'палитровый атлас':'RGBA-атлас'} · ${paletteCount(s.paletteIds?.length||1)}`:'Выберите объект в библиотеке слева';
   const source=window.LivePreview?.source;
   $('entityOrigin').textContent=source?'Основа: entities.ts · '+source.typeName:'';
   const max=Math.max(0,(s?.paletteIds?.length||1)-1);
@@ -1532,7 +1533,7 @@ async function loadGameEntities() {
     gameEntities=data.filter(e=>exportsMap.some(s=>s.name===e.spriteName));
     const select=$('gameEntity');
     const populate=()=>{const previous=select.value;select.replaceChildren(new Option('Выберите объект игры…',''));const query=$('entitySearch').value.toLowerCase();for(const entity of gameEntities.filter(e=>(e.varName+' '+e.strName+' '+(e.features||[]).join(' ')).toLowerCase().includes(query))) {const option=document.createElement('option');option.value=entity.varName;option.textContent=`${entity.strName} · ${entity.boxes.length} обл.${entity.features?.includes('light')?' · ☀':''}`;select.append(option);}select.value=previous;};populate();$('entitySearch').oninput=populate;
-    $('gameEntityPanel').hidden=!gameEntities.length;
+    $('gameEntityPanel').hidden=!gameEntities.length;$('entityCount').textContent=gameEntities.length;
     select.onchange=()=> {
       const e=gameEntities.find(e=>e.varName===select.value);if(!e)return;
       if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}
@@ -1551,18 +1552,19 @@ function renderList() {
   if(!matches.length) { const empty=document.createElement('div');empty.className='empty';empty.textContent=exportsMap.length?'По этому запросу спрайтов нет.':'Загрузите файлы проекта или запустите start.bat.';host.append(empty);return; }
   const fragment=document.createDocumentFragment();
   for(const s of matches.slice(0,listLimit)) {
-    const d=document.createElement('div');d.className='sprite'+(selectedSprite?.name===s.name?' active':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-pressed',String(selectedSprite?.name===s.name));
+    const d=document.createElement('div');d.className='sprite'+(selectedSprite?.name===s.name?' active':'')+(spriteDrafts.has(s.name)?' edited':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-pressed',String(selectedSprite?.name===s.name));
     const key=s.name+'|'+imageLoadVersion;
     if(!thumbnailCache.has(key)) {
       const mini=composeSpriteCanvas(s,0); thumbnailCache.set(key,mini?mini.toDataURL():null);
       if(thumbnailCache.size>1200) thumbnailCache.delete(thumbnailCache.keys().next().value);
     }
     const img=document.createElement('img');img.className='mini';img.alt='';img.loading='lazy';
+    // Целый масштаб сохраняет ровные пиксели.
+    img.onload=()=>{const k=Math.max(1,Math.min(4,Math.floor(Math.min(84/img.naturalWidth,60/img.naturalHeight))));img.width=img.naturalWidth*k;img.height=img.naturalHeight*k;};
     if(thumbnailCache.get(key)) img.src=thumbnailCache.get(key);
-    const name=document.createElement('span');name.className='name';name.textContent=s.name;name.title=s.name;
-    const badge=document.createElement('span');badge.className='badge';
-    badge.textContent=(s.animation?`${s.animation.length} кадров`:(getSpriteData(s)?.w||0)+' × '+(getSpriteData(s)?.h||0)+' px')+(spriteDrafts.has(s.name)?' · настроен':'');
-    name.append(badge);d.append(img,name);d.onclick=()=>selectSprite(s);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectSprite(s);}};
+    const name=document.createElement('span');name.className='name';name.textContent=s.name;
+    d.title=s.name+' · '+(s.animation?`${s.animation.length} кадров`:(getSpriteData(s)?.w||0)+' × '+(getSpriteData(s)?.h||0)+' px')+(spriteDrafts.has(s.name)?' · настроен':'');
+    const shelf=document.createElement('span');shelf.className='shelf';shelf.append(img);d.append(shelf,name);d.onclick=()=>selectSprite(s);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectSprite(s);}};
     fragment.append(d);
   }
   host.append(fragment);
@@ -1577,7 +1579,7 @@ function drawGrid(w,h) {
   let sx=(mode==='pixel'?1:32)*zoom, sy=(mode==='pixel'?1:24)*zoom;
   if(mode==='pixel'&&zoom<4) {sx=8*zoom;sy=8*zoom;}
   if(sx<6||sy<6) {sx*=4;sy*=4;}
-  const [ax,ay]=worldToScreen(0,0); ctx.lineWidth=1;ctx.strokeStyle='#25313d';ctx.beginPath();
+  const [ax,ay]=worldToScreen(0,0); ctx.lineWidth=1;ctx.strokeStyle='#4c453c';ctx.beginPath();
   for(let x=((ax%sx)+sx)%sx;x<w;x+=sx){ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,h);}
   for(let y=((ay%sy)+sy)%sy;y<h;y+=sy){ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(w,Math.round(y)+.5);}
   ctx.stroke();
@@ -1604,9 +1606,9 @@ function spriteRect() {
 }
 function draw() {
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h) return;
-  ctx.clearRect(0,0,w,h);ctx.fillStyle=window.LivePreview?.available?LivePreview.background():'#10161e';ctx.fillRect(0,0,w,h);drawGrid(w,h);
+  ctx.clearRect(0,0,w,h);ctx.fillStyle=window.LivePreview?.available?LivePreview.background():'#1f1d1a';ctx.fillRect(0,0,w,h);drawGrid(w,h);
   const [ax,ay]=worldToScreen(0,0);
-  ctx.strokeStyle='#465565';ctx.lineWidth=1;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(ax,h);ctx.moveTo(0,ay);ctx.lineTo(w,ay);ctx.stroke();
+  ctx.strokeStyle='#4c453c';ctx.lineWidth=1;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(ax,h);ctx.moveTo(0,ay);ctx.lineTo(w,ay);ctx.stroke();
   const c=spriteRenderCanvas(),r=spriteRect();
   const rendered=window.LivePreview?.available&&LivePreview.render(ctx);
   if(!rendered&&c&&r) {const [x,y]=worldToScreen(r.x,r.y);ctx.imageSmoothingEnabled=false;ctx.drawImage(c,x,y,r.w*zoom,r.h*zoom);ctx.strokeStyle='#ffffff14';ctx.strokeRect(x,y,r.w*zoom,r.h*zoom);}
@@ -1619,14 +1621,34 @@ function draw() {
   }
   if($('showRegions').checked&&!held) for(const b of visible) drawBox(b,b.id===selectedBox);
   if(drawingRegion) drawBox(drawingRegion,true);
-  ctx.fillStyle='#ffc875';ctx.strokeStyle='#12202a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ax,ay,4,0,Math.PI*2);ctx.fill();ctx.stroke();
-  if($('showLabels').checked){ctx.fillStyle='#ffc875';ctx.font='10px Consolas';ctx.fillText('0, 0',ax+9,ay-9);}
+  drawRegionLabels();
+  drawAnchor(Math.round(ax),Math.round(ay));
+  if($('showLabels').checked)drawLabel('0, 0',ax+14,ay+10,'#ffd900','12px "JetBrains Mono",Consolas,monospace');
   if($('showMask').checked) {
     const hit=EC.contains(EC.maskRects(boxes,$('flying').checked),mouseWorld.x,mouseWorld.y),[x,y]=worldToScreen(mouseWorld.x,mouseWorld.y);
     ctx.strokeStyle=hit?'#ff8895':'#83d9bb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.stroke();
     $('status').textContent=(hit?'Движение заблокировано':'Путь свободен')+($('flying').checked?' · полёт (tall)':' · ходьба')+' · маска включает размер персонажа; exact — без расширения';
-  } else $('status').textContent=editorTool==='draw'?'Протяните мышью для создания формы · Esc — отменить':`Space + drag — камера · R — рисовать · V — выбор · F — вписать · ${boxes.length} областей`;
+  } else $('status').textContent=editorTool==='draw'?'Протяните мышью для создания формы · Esc — отменить':'Space + мышь: камера · R: рисовать · V: выбор · F: вписать';
+  $('status').title=$('status').textContent;$('status').classList.toggle('hint',!$('showMask').checked&&editorTool!=='draw');
   $('zoom').textContent=`Масштаб ${Math.round(zoom*100)}%`;
+}
+// Искра из логотипа отмечает точку (0, 0) объекта.
+function drawAnchor(x,y) {
+  for(const [color,pad] of [['#1f1d1a',2],['#ffd900',0]]) {ctx.fillStyle=color;ctx.fillRect(x-1-pad,y-9-pad,2+pad*2,18+pad*2);ctx.fillRect(x-9-pad,y-1-pad,18+pad*2,2+pad*2);ctx.fillRect(x-3-pad,y-3-pad,6+pad*2,6+pad*2);}
+}
+function drawLabel(text,x,y,color,font='12px "Golos Text","Segoe UI",sans-serif') {
+  ctx.font=font;const w=Math.ceil(ctx.measureText(text).width)+12;x=Math.round(x);y=Math.round(y);
+  ctx.fillStyle='#1f1d1ae0';ctx.fillRect(x,y,w,20);ctx.fillStyle=color;ctx.fillText(text,x+6,y+14);
+}
+// Подписи рисуются поверх всех областей и не закрывают друг друга.
+let regionLabels=[];
+function drawRegionLabels() {
+  const placed=[];
+  for(const l of regionLabels.sort((a,b)=>b.selected-a.selected)) {
+    let y=l.y;while(placed.some(p=>Math.abs(p.x-l.x)<120&&Math.abs(p.y-y)<21))y-=22;
+    placed.push({x:l.x,y});drawLabel(l.text,l.x,y,l.color);
+  }
+  regionLabels=[];
 }
 function drawBox(b,selected) {
   const color=boxColor(b.type),segments=EC.collisionTypes.has(b.type)?EC.segments(b):[b];
@@ -1638,9 +1660,9 @@ function drawBox(b,selected) {
     for(const r of segments) {if(r.w<=0||r.h<=0)continue;const [x,y]=worldToScreen(r.x,r.y);ctx.fillRect(x,y,Math.min(1,zoom),r.h*zoom);ctx.fillRect(x+r.w*zoom-1,y,1,r.h*zoom);}
   }
   const r=EC.bounds(segments.filter(r=>r.w>0&&r.h>0)),[rx,ry]=worldToScreen(r.x,r.y);
-  ctx.setLineDash(selected?[4,3]:[2,4]);ctx.lineWidth=selected?1.5:1;ctx.strokeRect(rx,ry,r.w*zoom,r.h*zoom);ctx.setLineDash([]);
-  if($('showLabels').checked) {ctx.fillStyle=color;ctx.font='10px Segoe UI';ctx.fillText((SHAPE_NAMES[b.type]||b.type)+(b.tall===false?' · low':''),rx+4,ry-6);}
-  if(selected) {const [x,y]=worldToScreen(b.x,b.y);ctx.strokeStyle=color;ctx.strokeRect(x,y,b.w*zoom,b.h*zoom);for(const [hx,hy] of [[x,y],[x+b.w*zoom,y],[x,y+b.h*zoom],[x+b.w*zoom,y+b.h*zoom]]) {ctx.fillStyle='#14212b';ctx.fillRect(hx-4,hy-4,8,8);ctx.strokeRect(hx-4,hy-4,8,8);}}
+  ctx.setLineDash(selected?[]:[8,6]);ctx.lineWidth=2;ctx.strokeRect(rx,ry,r.w*zoom,r.h*zoom);ctx.setLineDash([]);
+  if($('showLabels').checked) regionLabels.push({text:(SHAPE_NAMES[b.type]||b.type)+(b.tall===false?' · low':''),x:rx,y:ry-24,color,selected});
+  if(selected) {const [x,y]=worldToScreen(b.x,b.y);ctx.strokeStyle=color;ctx.strokeRect(x,y,b.w*zoom,b.h*zoom);for(const [hx,hy] of [[x,y],[x+b.w*zoom,y],[x,y+b.h*zoom],[x+b.w*zoom,y+b.h*zoom]]) {ctx.fillStyle='#1f1d1a';ctx.fillRect(hx-6,hy-6,12,12);ctx.fillStyle=color;ctx.fillRect(hx-4,hy-4,8,8);}}
 }
 function hitBox(wx,wy) {
   if(!$('showRegions').checked) return null;
@@ -1657,31 +1679,31 @@ function fitView() {
   const r=spriteRect(), parts=boxes.flatMap(b=>EC.collisionTypes.has(b.type)?EC.segments(b):[b]).filter(r=>r.w>0&&r.h>0);
   if(r)parts.push(r); parts.push({x:-8,y:-8,w:16,h:16});
   const b=EC.bounds(parts),w=canvas.clientWidth,h=canvas.clientHeight;
-  zoom=Math.min(8,Math.max(.25,Math.min((w-110)/Math.max(1,b.w),(h-240)/Math.max(1,b.h))));
-  panX=-(b.x+b.w/2)*zoom;panY=30-(b.y+b.h/2)*zoom;draw();
+  zoom=Math.min(8,Math.max(.25,Math.min((w-56)/Math.max(1,b.w),(h-96)/Math.max(1,b.h))));
+  panX=-(b.x+b.w/2)*zoom;panY=-(b.y+b.h/2)*zoom;draw();
 }
 function renderLayers() {
   const host=$('layers');host.replaceChildren();
   $('duplicateRegion').disabled=!selectedBox;$('deleteRegion').disabled=!selectedBox||!!boxes.find(b=>b.id===selectedBox)?.locked;
   if(!boxes.length) {const d=document.createElement('div');d.className='empty';d.textContent='Областей пока нет. Добавьте форму ниже или нарисуйте её на холсте.';host.append(d);return;}
   for(const [i,b] of boxes.entries()) {
-    const d=document.createElement('div');d.className='layer'+(selectedBox===b.id?' active':'');
+    const d=document.createElement('div');d.className='layer'+(selectedBox===b.id?' active':'')+(b.visible===false?' off':'');
     const sw=document.createElement('span');sw.className='swatch';sw.style.background=boxColor(b.type);
     const title=document.createElement('b');title.textContent=`${String(i+1).padStart(2,'0')} ${SHAPE_NAMES[b.type]||b.type}`;
     const info=document.createElement('span');info.className='muted';info.textContent=`${b.w}×${b.h}`;
-    const hide=document.createElement('button');hide.textContent=b.visible===false?'○':'●';hide.title='Видимость в редакторе (на экспорт не влияет)';hide.setAttribute('aria-pressed',String(b.visible!==false));
+    const hide=document.createElement('button');hide.className='eye';hide.innerHTML='<i class="icon i-eye"></i>';hide.title='Видимость в редакторе (на экспорт не влияет)';hide.setAttribute('aria-label','Показывать область');hide.setAttribute('aria-pressed',String(b.visible!==false));
     hide.onclick=e=>{e.stopPropagation();saveState();b.visible=b.visible===false;renderLayers();draw();generate();};
-    const lock=document.createElement('button');lock.textContent=b.locked?'◆':'◇';lock.title='Закрепить область';lock.setAttribute('aria-pressed',String(!!b.locked));lock.onclick=e=>{e.stopPropagation();saveState();b.locked=!b.locked;renderLayers();renderProps();draw();generate();};
+    const lock=document.createElement('button');lock.className='lock';lock.innerHTML=`<i class="icon i-${b.locked?'lock':'unlock'}"></i>`;lock.title='Закрепить область';lock.setAttribute('aria-label','Закрепить область');lock.setAttribute('aria-pressed',String(!!b.locked));lock.onclick=e=>{e.stopPropagation();saveState();b.locked=!b.locked;renderLayers();renderProps();draw();generate();};
     d.append(sw,title,info,hide,lock);d.onclick=()=>{selectedBox=b.id;renderLayers();renderProps();draw();};host.append(d);
   }
 }
 function renderProps() {
   const b=boxes.find(x=>x.id===selectedBox),host=$('selectedProps');host.replaceChildren();
-  if(!b){host.textContent='Выберите область на холсте или в списке. Угловые маркеры изменяют её размер.';return;}
+  if(!b){host.textContent='Выберите область на холсте или в списке. Угловые маркеры меняют её размер.';return;}
   const heading=document.createElement('b');heading.textContent=SHAPE_NAMES[b.type]||b.type;host.append(heading);
   const props=document.createElement('div');props.className='props';host.append(props);
   function field(name,label,value,type='number') {
-    const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.type=type;input.dataset.prop=name;input.id='prop_'+name;input.disabled=!!b.locked;
+    const l=document.createElement('label');l.textContent=label;if(['x','y','w','h'].includes(name))l.className='prefix';const input=document.createElement('input');input.type=type;input.dataset.prop=name;input.id='prop_'+name;input.disabled=!!b.locked;
     if(type==='checkbox') input.checked=!!value; else input.value=value;
     if(['w','h'].includes(name)) {input.min=1;input.max=2048;}
     if(name==='stepsCount') {input.min=0;input.max=7;}
@@ -1695,8 +1717,8 @@ function renderProps() {
     };
   }
   for(const k of ['x','y','w','h']) field(k,k,b[k]);
-  if(EC.collisionTypes.has(b.type)||b.type==='zone') field('tall','Блокирует полёт (tall)',b.tall!==false,'checkbox');
-  if(b.type==='colliderRect') field('exact','Без расширения (exact)',b.exact,'checkbox');
+  if(EC.collisionTypes.has(b.type)||b.type==='zone') field('tall','Блокирует полёт',b.tall!==false,'checkbox');
+  if(b.type==='colliderRect') field('exact','Exact',b.exact,'checkbox');
   if(b.type==='colliderRound') field('stepsCount','Ступени скругления',b.stepsCount??2);
   if(b.type==='interact') field('interactRange','Дальность в тайлах',b.interactRange??3);
   if(b.type==='trigger') field('itemType','Тип предмета (выражение TS)',b.itemType||'','text');
@@ -1860,10 +1882,15 @@ function initEditor() {
       updateSpriteInfo();draw();generate();};
   }
   $('playAnimation').onclick=()=>{if(window.LivePreview?.available){LivePreview.setState({playing:!LivePreview.state.playing});$('playAnimation').textContent=LivePreview.state.playing?'Ⅱ':'▶';return;}if(animationPlaying){stopAnimation();return;}animationPlaying=true;animationStart=performance.now();$('playAnimation').textContent='Ⅱ';requestAnimationFrame(animate);};
+  // События из окна справки не доходят до горячих клавиш редактора.
+  $('helpDialog').addEventListener('keydown',e=>e.stopPropagation());
+  $('helpDialog').addEventListener('click',e=>{if(e.target===$('helpDialog'))$('helpDialog').close();});
+  $('helpBtn').onclick=()=>$('helpDialog').showModal();
+  $('viewToggle').onclick=()=>$('viewToggle').setAttribute('aria-expanded',String($('viewToggle').getAttribute('aria-expanded')!=='true'));
   $('fps').oninput=()=>{animationStart=performance.now();generate();};
   // File inputs continue to work even without the local server.
   $('projectFiles').onchange=async e=>{try{await loadProjectFiles(e.target.files);thumbnailCache.clear();$('sourceState').textContent=`● Папка проекта · ${exportsMap.length} спрайтов`;spriteDrafts.clear();if(exportsMap.length)selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}catch(error){toast(error.message);}};
-  new ResizeObserver(()=>resize()).observe($('canvasWrap'));
+  new ResizeObserver(()=>resize()).observe(canvas);
   document.addEventListener('click',e=>{const button=e.target.closest('.mobile-tabs [data-panel]');if(!button)return;document.querySelector('.app').dataset.panel=button.dataset.panel;document.querySelectorAll('.mobile-tabs button').forEach(b=>b.classList.toggle('active',b===button));requestAnimationFrame(()=>{resize();if(button.dataset.panel==='canvas')fitView();});});
   window.addEventListener('keydown',e=> {
     if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;
@@ -1872,6 +1899,7 @@ function initEditor() {
     if(ctrl&&key==='d'){e.preventDefault();duplicateRegion();return;}
     if(key==='escape'){drawingRegion=null;dragging=null;setTool('select');return;}
     if(ctrl||e.altKey)return;
+    if(e.key==='?'){e.preventDefault();$('helpDialog').showModal();return;}
     if(key==='r')setTool('draw');if(key==='v')setTool('select');if(key==='f')fitView();
     if(!e.shiftKey&&selectedBox&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
       const b=boxes.find(b=>b.id===selectedBox);if(!b||b.locked)return;e.preventDefault();saveState();b.x+=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;b.y+=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;refreshEditor();
@@ -1879,8 +1907,9 @@ function initEditor() {
   });
   // Save synchronously on close: debounced changes must survive an immediate reload.
   window.addEventListener('beforeunload',()=>{try{const current=projectData();if(current.sprite)spriteDrafts.set(draftIdentity(current),current);localStorage.setItem(draftKey,JSON.stringify({current,drafts:Array.from(spriteDrafts)}));}catch(e){}});
+  document.fonts?.ready.then(()=>draw());
   tryAutoLoadProject();
   if(window.LivePreview?.available)LivePreview.init();
-  document.querySelectorAll('[data-inspector]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-inspector-panel]').forEach(panel=>panel.hidden=panel.dataset.inspectorPanel!==button.dataset.inspector);document.querySelectorAll('[data-inspector]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-selected',String(b===button));});document.querySelector('[data-inspector-panel="'+button.dataset.inspector+'"] details')?.setAttribute('open','');});
+  document.querySelectorAll('[data-inspector]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-inspector-panel]').forEach(panel=>panel.hidden=panel.dataset.inspectorPanel!==button.dataset.inspector);document.querySelectorAll('[data-inspector]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-selected',String(b===button));});document.querySelector('.right').scrollTop=0;});
 }
 initEditor();

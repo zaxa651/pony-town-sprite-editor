@@ -13,6 +13,7 @@ COPY --from=game /assets/images/pony2a.png ./assets/images/pony2a.png
 
 WORKDIR /workspace/editor
 COPY engine-entry.ts editor-core.js engine-preview.js editor.js editor.css index.html ./
+COPY ui ./ui
 COPY scripts/build-engine-preview.cjs scripts/pack-site.cjs ./scripts/
 RUN node scripts/build-engine-preview.cjs && node scripts/pack-site.cjs --output /out/site
 

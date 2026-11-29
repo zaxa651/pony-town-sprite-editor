@@ -11,6 +11,8 @@
 !editor.js
 !editor.css
 !index.html
+!ui/
+!ui/**
 !scripts/
 !scripts/build-engine-preview.cjs
 !scripts/pack-site.cjs
