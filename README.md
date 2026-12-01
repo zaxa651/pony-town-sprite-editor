@@ -38,4 +38,4 @@ Docker/VPS и публичная HTTPS-ссылка через Cloudflare Tunnel
 
 Оформление лежит в `editor.css`, логотип, иконки и шрифты — в папке `ui/`. Шрифты Handjet, Golos Text и JetBrains Mono хранятся локально, лицензии OFL рядом с ними. Новые файлы из `ui/` нужно добавлять в список `publicFiles` в `scripts/pack-site.cjs`, иначе они не попадут в релиз.
 
-Проверки: `node --test tests/editor-core.test.cjs tests/engine-preview.test.cjs` и `python -m unittest discover -s tests -p "test_*.py"`. Проверки движка и экспорта используют TypeScript из `game/node_modules`.
+Проверки: `node --test tests/editor-core.test.cjs tests/engine-preview.test.cjs` и `python -m unittest discover -s tests -p "test_*.py"`. Проверки движка и экспорта используют TypeScript из `game/node_modules`. Браузерная проверка: запустить `python server.py --no-browser --port 8093`, затем `node tests/browser-smoke.cjs http://127.0.0.1:8093`. Для неё нужны установленный Chrome и пакет `ws` из соседней игры. Снимки сохраняются в `.qa`.
