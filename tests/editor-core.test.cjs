@@ -65,3 +65,43 @@ test('unsafe rounded sizes and overwritten non-collider bounds are reported',()=
   assert.ok(core.validate({...project,boxes:[{type:'colliderRound',x:0,y:0,w:2,h:2,stepsCount:7}]}).length);
   assert.ok(core.validate({...project,boxes:[{type:'walkable'},{type:'walkable'}]}).some(s=>s.includes('walkable')));
 });
+
+// 'X' is an opaque pixel; (dx, dy) is the position of the top left pixel.
+const extent=(rows,dx=0,dy=0)=>core.spriteExtent(Uint8Array.from(rows.join('').replace(/./g,c=>c==='X'?1:0),v=>v*255),rows[0].length,rows.length,dx,dy);
+const block=(w,h,dx,dy)=>extent(Array(h).fill('X'.repeat(w)),dx,dy);
+const plain=v=>JSON.parse(JSON.stringify(v));
+test('sprite extent ignores transparent margins and weak shadow pixels',()=>{
+  assert.deepEqual(plain(extent(['....','.XX.','.X..','....'],-2,-3)),{x:-1,y:-2,w:2,h:2,rows:[[-1,1],[-1,0]]});
+  assert.equal(extent(['..','..']),null);
+  assert.equal(core.spriteExtent(Uint8Array.from([80,255]),2,1).w,1);
+  assert.equal(core.spriteExtent(Uint8Array.from([80,80]),2,1).w,2);
+});
+test('automatic collision without a sample covers the base of the sprite',()=>{
+  const tall=core.autoCollision({extent:block(20,30,-10,-29)});
+  assert.deepEqual(plain(tall.colliders),[{type:'colliderRect',x:-10,y:-14,w:20,h:15,tall:true,exact:false}]);
+  assert.equal(core.autoCollision({extent:block(20,10,0,0)}).colliders[0].tall,false);
+  const round=core.autoCollision({extent:extent([...Array(20).fill('X'.repeat(16)),'..'+'X'.repeat(12)+'..','....'+'X'.repeat(8)+'....'])}).colliders[0];
+  assert.equal(round.type,'colliderRound');
+  const deep=core.autoCollision({extent:block(20,30,-10,-29),depth:4});assert.equal(deep.colliders[0].h,4);assert.equal(deep.colliders[0].y+4,1);
+});
+test('automatic collision follows the closest game object and its extra regions',()=>{
+  const boxes=[{id:'a',type:'colliderRound',x:-8,y:-6,w:16,h:8,stepsCount:2,tall:false},{id:'b',type:'walkable',x:-10,y:-20,w:20,h:18},{id:'c',type:'trigger',x:0,y:0,w:4,h:4}];
+  const samples=[{label:'near',spriteName:'bench_2',extent:block(20,20,-10,-17),boxes},{label:'far',spriteName:'bench_9',extent:block(90,90,0,0),boxes},{label:'other',spriteName:'tree_1',extent:block(24,20,0,0),boxes},{label:'none',spriteName:'bench_3',extent:block(24,20,0,0),boxes:[]}];
+  const target={spriteName:'bench_1',extent:block(24,20,-12,-17)},found=core.findSimilar(target,samples);
+  assert.deepEqual(found.list.map(s=>s.label),['near','far']);assert.equal(found.usuallyEmpty,false);
+  const made=core.autoCollision({...target,sample:found.list[0]});
+  assert.deepEqual(plain(made.colliders),[{type:'colliderRound',x:-10,y:-6,w:20,h:8,stepsCount:2,tall:false}]);
+  assert.deepEqual(plain(made.extras),[{type:'walkable',x:-12,y:-20,w:24,h:18}]);
+  assert.deepEqual(core.autoAnchor(block(24,20,0,0),samples[0]),{x:12,y:17});
+  assert.deepEqual(core.autoAnchor(block(24,20,0,0)),{x:12,y:19});
+  assert.ok(core.findSimilar({spriteName:'bench_1',extent:target.extent},[samples[0],samples[3],{...samples[3]},{...samples[3]}]).usuallyEmpty);
+});
+test('contour collision stays within six integer rectangles',()=>{
+  const rows=Array.from({length:40},(_,i)=>{const pad=(i*7)%13;return '.'.repeat(pad)+'X'.repeat(40-2*pad)+'.'.repeat(pad);});
+  const e=extent(rows,-20,-30.4),made=core.autoCollision({extent:e,contour:true,depth:40});
+  assert.ok(made.colliders.length>0&&made.colliders.length<=6);
+  assert.ok(made.colliders.every(b=>[b.x,b.y,b.w,b.h].every(Number.isInteger)&&b.w>0&&b.h>0));
+  assert.equal(core.autoCollision({extent:block(20,20,0,0),contour:true}).colliders.length,1);
+  assert.deepEqual(core.validate({...project,boxes:made.colliders}),[]);
+  const gaps=extent(Array.from({length:39},(_,i)=>i%2?'....':'XXXX'));assert.ok(core.autoCollision({extent:gaps,contour:true,depth:39}).colliders.length<=6);
+});

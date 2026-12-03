@@ -241,6 +241,15 @@ summary:hover::after{background:var(--text)}
 #playAnimation{font:14px/1 var(--mono);font-variant-emoji:text}
 .preview-controls .button-row{margin:2px 0}
 .preview-checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+#autoRun{width:100%}
+.auto-panel{display:grid;gap:8px;margin-top:8px}
+.auto-shape{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.auto-shape .chip{justify-content:center}
+.auto-shape .chip span{display:inline}
+.auto-depth{display:flex;align-items:center;gap:8px}
+.auto-depth input{flex:1;min-width:0}
+.auto-depth output{min-width:44px;text-align:right;font-family:var(--mono);color:var(--text)}
+#autoNote{margin-top:8px}
 .night-range{display:flex;align-items:center;gap:8px}
 .night-range .icon{width:15px;height:15px;color:var(--lime)}
 .night-range .i-sun{color:var(--spark)}

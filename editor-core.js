@@ -131,7 +131,110 @@
     for(const type of ['walkable','interact','trigger','zone','cover','bounds']) if(data.boxes.filter(b=>b.type===type).length>1) warnings.push(`${type}: движок использует последнюю область этого типа.`);
     return [...new Set(warnings)];
   }
-  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode};
+  /* ---------- Автоколлизия ----------
+   * Контур спрайта: extent = {x,y,w,h,rows}, rows[i] = [левый край, правый край)
+   * или null. Все координаты считаются от точки (0, 0) объекта. */
+  function spriteExtent(alpha,w,h,dx=0,dy=0) {
+    let min=200;
+    if(!alpha.some(a=>a>=min)) min=1;
+    const lines=[];
+    for(let y=0;y<h;y++) {
+      let left=-1,right=-1;
+      for(let x=0;x<w;x++) if(alpha[y*w+x]>=min) {if(left<0)left=x;right=x+1;}
+      lines.push(left<0?null:[left+dx,right+dx]);
+    }
+    const first=lines.findIndex(Boolean); if(first<0) return null;
+    let last=h-1; while(!lines[last]) last--;
+    const rows=lines.slice(first,last+1),filled=rows.filter(Boolean);
+    const x=Math.min(...filled.map(r=>r[0])),right=Math.max(...filled.map(r=>r[1]));
+    return {x,y:first+dy,w:right-x,h:rows.length,rows};
+  }
+  function rectExtent({x,y,w,h}) {
+    x=Math.round(x);y=Math.round(y);w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
+    return {x,y,w,h,rows:Array.from({length:h},()=>[x,x+w])};
+  }
+  function spriteFamily(name) {return /^[a-z]+/i.exec(String(name||''))?.[0].toLowerCase()||String(name||'').toLowerCase();}
+  function nameParts(name) {return (String(name||'').replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase().match(/[a-z]+/g)||[]);}
+  // Сколько слов в именах не совпадает: tree_stump ближе к tree_stump_tall, чем к tree_3.
+  function nameDistance(a,b) {const x=nameParts(a),y=nameParts(b);return x.filter(v=>!y.includes(v)).length+y.filter(v=>!x.includes(v)).length;}
+  // samples: [{label,spriteName,extent,boxes}] → похожие с коллизией, ближайшие первыми.
+  function findSimilar(target,samples,limit=5) {
+    const family=spriteFamily(target.spriteName),near=samples.filter(s=>s.extent&&(s.spriteName===target.spriteName||spriteFamily(s.spriteName)===family));
+    const score=s=>(s.typeName&&s.typeName===target.typeName?-2e6:0)+(s.spriteName===target.spriteName?-1e6:0)+Math.abs(s.extent.w-target.extent.w)+Math.abs(s.extent.h-target.extent.h)+12*nameDistance(s.spriteName,target.spriteName);
+    const solid=near.filter(s=>s.boxes.some(b=>collisionTypes.has(b.type))).map(s=>[score(s),s]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
+    const seen=new Set(),list=[];
+    for(const s of solid) {
+      const q=s.extent,key=JSON.stringify([q.w,q.h,s.boxes.map(b=>[b.type,b.x-q.x,b.y-q.y,b.w,b.h,b.tall])]);
+      if(!seen.has(key)) {seen.add(key);list.push(s);}
+      if(list.length>=limit) break;
+    }
+    return {list,usuallyEmpty:near.length>=3&&solid.length*2<near.length};
+  }
+  function fitSteps(count,w,h) {while(count>0&&(steps[count].length*2>=h||steps[count][0]*2>=w)) count--;return count;}
+  function moveBox(b,q,e) {
+    let x=e.x+b.x-q.x,right=e.x+e.w+(b.x+b.w)-(q.x+q.w);
+    // У спрайта другой ширины те же отступы съели бы область: переносим доли.
+    if(right-x<b.w/q.w*e.w*.6) {x=e.x+(b.x-q.x)*e.w/q.w;right=x+b.w*e.w/q.w;}
+    x=Math.round(x);
+    const out={...b,x,y:Math.round(e.y+e.h+b.y-(q.y+q.h)),w:Math.max(1,Math.round(right-x)),h:Math.max(1,Math.round(b.h))};
+    if(b.type==='colliderRound') out.stepsCount=fitSteps(b.stepsCount??2,out.w,out.h);
+    for(const k of ['id','visible','locked','sourceFunctionId']) delete out[k];
+    return out;
+  }
+  function contourBoxes(e,top,bottom,tall,limit=6) {
+    const rows=[];
+    for(let y=Math.max(top,e.y);y<Math.min(bottom,e.y+e.h);y++) {const r=e.rows[y-e.y];if(r)rows.push({y,left:r[0],right:r[1]});}
+    let list=[];
+    for(let tolerance=2;rows.length;tolerance*=2) {
+      list=[];
+      for(const r of rows) {
+        const g=list.at(-1),left=g&&[...g.lefts,r.left],right=g&&[...g.rights,r.right];
+        if(g&&g.y+g.h===r.y&&Math.max(...left)-Math.min(...left)<=tolerance&&Math.max(...right)-Math.min(...right)<=tolerance) {g.h++;g.lefts=left;g.rights=right;}
+        else list.push({y:r.y,h:1,lefts:[r.left],rights:[r.right]});
+      }
+      if(list.length<=limit||tolerance>4096) break;
+    }
+    // Разрывы по вертикали допуском не убрать: оставляем самые крупные части.
+    if(list.length>limit) list=list.sort((a,b)=>b.h-a.h).slice(0,limit).sort((a,b)=>a.y-b.y);
+    return list.map(g=>{const x=Math.min(...g.lefts);return {type:'colliderRect',x,y:g.y,w:Math.max(...g.rights)-x,h:g.h,tall,exact:false};});
+  }
+  // Возвращает новые области без id: формы коллизии и то, что есть у образца.
+  function autoCollision({extent:e,spriteName='',sample=null,contour=false,depth=null}) {
+    e={...e,x:Math.round(e.x),y:Math.round(e.y),rows:e.rows.map(r=>r&&r.map(Math.round))};
+    const solid=sample?sample.boxes.filter(b=>collisionTypes.has(b.type)):[],q=sample?.extent;
+    let box,colliders,tall;
+    if(solid.length) {
+      const r=bounds(solid.flatMap(segments));
+      box=moveBox(r,q,e); tall=solid.some(b=>b.tall!==false);
+      // Коллизия на весь спрайт (стены, скалы) остаётся на весь спрайт.
+      if(r.h>=q.h*.9&&r.y<=q.y+2) {const top=Math.round(e.y+r.y-q.y);box.h=box.y+box.h-top;box.y=top;}
+      const same=sample.spriteName===spriteName;
+      if(depth===null&&!contour&&(solid.length===1||same)) {
+        colliders=solid.map(b=>moveBox(b,q,e));
+        if(solid.length===1&&!/^(skew|triangle|taper)/.test(solid[0].type)) Object.assign(colliders[0],{y:box.y,h:box.h});
+      }
+    } else {
+      const bottom=e.y+e.h,d=Math.max(Math.min(4,e.h),Math.min(20,Math.round(e.h*.5))),band=e.rows.slice(-d).filter(Boolean);
+      const x=Math.min(...band.map(r=>r[0]));
+      box={x,y:bottom-d,w:Math.max(...band.map(r=>r[1]))-x,h:d}; tall=e.h>=16;
+    }
+    if(depth!==null) {const d=Math.max(1,Math.round(depth));box.y+=box.h-d;box.h=d;}
+    if(contour) colliders=contourBoxes(e,box.y,box.y+box.h,tall);
+    if(!colliders?.length) {
+      const last=e.rows.at(-1)||[box.x,box.x+box.w],round=solid.length?solid[0].type==='colliderRound':box.w-(last[1]-last[0])>=4;
+      const base={x:box.x,y:box.y,w:box.w,h:box.h,tall};
+      const stepsCount=fitSteps(solid[0]?.stepsCount??2,box.w,box.h);
+      colliders=[round&&stepsCount?{type:'colliderRound',...base,stepsCount}:{type:'colliderRect',...base,exact:solid.length===1&&!!solid[0].exact}];
+    }
+    const extras=sample?sample.boxes.filter(b=>['walkable','interact'].includes(b.type)).map(b=>moveBox(b,q,e)):[];
+    return {colliders,extras,depth:box.h,maxDepth:Math.max(e.h,box.h)};
+  }
+  // Сдвиг точки (0, 0): как у образца, иначе середина нижнего ряда спрайта.
+  function autoAnchor(e,sample=null) {
+    if(sample) {const q=sample.extent;return {x:Math.round(e.x+e.w/2-(q.x+q.w/2)),y:e.y+e.h-(q.y+q.h)};}
+    const last=e.rows.at(-1);return {x:Math.floor((last[0]+last[1])/2),y:e.y+e.h-1};
+  }
+  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode,spriteExtent,rectExtent,spriteFamily,findSimilar,contourBoxes,autoCollision,autoAnchor};
   if(typeof module!=='undefined') module.exports=api;
   root.EditorCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

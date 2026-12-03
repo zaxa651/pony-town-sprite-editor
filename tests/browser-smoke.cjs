@@ -151,9 +151,29 @@ async function main(){
     await call('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68});await sleep(450);await call('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
     assert.ok(await evaluate('LivePreview.player.x < -45'));
     assert.equal(await evaluate('LivePreview.error'),'');
+    // Automatic collision: one undo step for the press and its fine tuning.
+    await evaluate(`LivePreview.setState({mode:'object'});spriteDrafts.clear();selectSprite(exportsMap.find(s=>s.name==='barrel'));boxes=[];$('ox').value=1;$('oy').value=2;refreshEditor();history=[];future=[];canvas.focus();`);
+    const autoBefore=await evaluate('autoKey()'),press=async(key,code,vk)=>{await call('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:vk,text:key});await call('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk});};
+    assert.equal(await evaluate('$("autoPanel").hidden'),true);
+    await press('a','KeyA',65);
+    const barrel=await evaluate('(()=>{const g=gameEntities.find(e=>e.strName==="barrel"),keys=["type","x","y","w","h","tall"],f=list=>JSON.stringify(list.map(b=>keys.map(k=>b[k])));return {made:f(boxes),game:f(g.boxes),anchor:[$("ox").value,$("oy").value].join(),source:[g.ox,g.oy].join(),hidden:$("autoPanel").hidden,code:$("code").textContent}})()');
+    assert.equal(barrel.made,barrel.game);assert.equal(barrel.anchor,barrel.source);assert.equal(barrel.hidden,false);assert.ok(barrel.code.includes('mixColliders('));
+    await evaluate(`$('autoDepth').value=5;$('autoDepth').dispatchEvent(new Event('input'));`);assert.equal(await evaluate('boxes[0].h'),5);
+    await evaluate(`$('autoSample').value=$('autoSample').options.length-1;$('autoSample').dispatchEvent(new Event('change'));`);assert.ok(await evaluate('$("autoNote").textContent.length>0 && boxes.length===1'));
+    await evaluate(`document.querySelector('[name=autoShape][value=contour]').click();`);assert.ok(await evaluate('boxes.length>1 && boxes.length<=6 && boxes.every(b=>b.type==="colliderRect")'));
+    const autoJson=await evaluate('JSON.stringify(projectData())');assert.equal(await evaluate('history.length'),1);
+    await evaluate(`$('undoBtn').click()`);assert.equal(await evaluate('autoKey()'),autoBefore);await evaluate(`$('redoBtn').click()`);assert.ok(await evaluate('boxes.length>1'));
+    await evaluate(`importProject(JSON.parse(${JSON.stringify(autoJson)}));`);assert.equal(await evaluate('boxes.length'),JSON.parse(autoJson).boxes.length);
+    // Locked regions and an existing platform survive; typing "a" in a field does nothing.
+    await evaluate(`document.querySelector('[name=autoShape][value=simple]').checked=true;selectSprite(exportsMap.find(s=>s.name==='bench_1'));boxes=[{id:'keep',type:'colliderRect',x:1,y:2,w:3,h:4,tall:true,exact:false,locked:true},{id:'plat',type:'walkable',x:5,y:6,w:7,h:8},{id:'old',type:'colliderRect',x:90,y:90,w:9,h:9}];refreshEditor();$('autoBtn').click();`);
+    assert.deepEqual(await evaluate('[boxes.some(b=>b.id==="keep"&&b.locked),boxes.filter(b=>b.type==="walkable").map(b=>b.id).join(),boxes.some(b=>b.id==="old"),boxes.length]'),[true,'plat',false,3]);
+    await evaluate(`$('search').value='';$('search').focus();window.autoTyped=autoKey();`);await press('a','KeyA',65);assert.equal(await evaluate('$("search").value+"|"+(autoKey()===autoTyped)'),'a|true');
+    await evaluate(`$('search').value='';$('search').oninput();canvas.focus();`);
+    const autoAll=await evaluate(`(()=>{const started=performance.now(),failed=[];for(const s of exportsMap){try{const extent=autoExtent(s,0,0);if(!extent)continue;const found=EC.findSimilar({spriteName:s.name,extent},autoSamples(s.name));for(const sample of [null,...found.list])for(const contour of [false,true]){const made=EC.autoCollision({extent,spriteName:s.name,sample,contour});if(!made.colliders.length||EC.validate({sprite:s,varName:'a',boxes:made.colliders}).length)failed.push(s.name);}}catch(error){failed.push(s.name+': '+error.message);}}return {count:exportsMap.length,failed,ms:Math.round(performance.now()-started)};})()`);
+    assert.deepEqual(autoAll.failed,[]);console.log('Automatic collision checked on sprites:',autoAll.count,autoAll.ms+' ms');
     await preset('lantern-on');await evaluate(`LivePreview.behavior.light.color=0xffc36eff;LivePreview.invalidate();LivePreview.setState({mode:'object',playing:true,night:.9,floor:'stone',water:false,reflection:false});document.querySelector('[data-inspector="scene"]').click();fitView();`);await sleep(80);
     const lamp=await call('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(dir,'preview-light.png'),Buffer.from(lamp.data,'base64'));
-    assert.deepEqual(errors,[]);console.log('PASS: game presets, shadows, flags, drawing, moving, resizing, undo/redo, export, palette slots, animation, JSON import, drafts, reload, mobile layout.');
+    assert.deepEqual(errors,[]);console.log('PASS: automatic collision, game presets, shadows, flags, drawing, moving, resizing, undo/redo, export, palette slots, animation, JSON import, drafts, reload, mobile layout.');
   }finally{if(socket)socket.close();chrome.kill();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -3,6 +3,7 @@
   --ragged:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 3' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v3h-1zM2 0h1v2h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v2h-1zM6 0h1v3h-1zM7 0h1v3h-1zM8 0h1v3h-1zM9 0h1v2h-1zM10 0h1v2h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM16 0h1v2h-1zM17 0h1v3h-1zM18 0h1v2h-1zM19 0h1v1h-1zM20 0h1v2h-1zM21 0h1v1h-1zM22 0h1v1h-1zM23 0h1v2h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v3h-1zM27 0h1v3h-1zM28 0h1v3h-1zM29 0h1v2h-1zM30 0h1v2h-1zM31 0h1v2h-1z'/%3E%3C/svg%3E");
   --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23b0a692' d='M0 2h2v1h-2zM7 2h2v1h-2zM1 3h2v1h-2zM6 3h2v1h-2zM2 4h2v1h-2zM5 4h2v1h-2zM3 5h3v1h-3zM4 6h1v1h-1z'/%3E%3C/svg%3E");
   --i-cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM0 1h2v1h-2zM0 2h3v1h-3zM0 3h4v1h-4zM0 4h5v1h-5zM0 5h6v1h-6zM0 6h3v1h-3zM0 7h1v1h-1zM3 7h2v1h-2zM3 8h2v1h-2z'/%3E%3C/svg%3E");
+  --i-auto:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M6 0h1v1h-1zM8 0h1v1h-1zM7 1h1v1h-1zM2 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM1 3h3v1h-3zM5 3h1v1h-1zM2 4h1v1h-1zM4 4h2v1h-2zM3 5h2v1h-2zM2 6h2v1h-2zM1 7h2v1h-2zM5 7h1v1h-1zM0 8h2v1h-2z'/%3E%3C/svg%3E");
   --i-draw:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h3v1h-3zM4 0h3v1h-3zM0 1h1v1h-1zM6 1h1v1h-1zM0 3h1v1h-1zM6 3h1v1h-1zM0 4h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM0 6h3v1h-3zM4 6h5v1h-5zM6 7h1v1h-1zM6 8h1v1h-1z'/%3E%3C/svg%3E");
   --i-fit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h3v1h-3zM6 0h3v1h-3zM0 1h1v1h-1zM8 1h1v1h-1zM0 2h1v1h-1zM8 2h1v1h-1zM3 4h3v1h-3zM0 6h1v1h-1zM8 6h1v1h-1zM0 7h1v1h-1zM8 7h1v1h-1zM0 8h3v1h-3zM6 8h3v1h-3z'/%3E%3C/svg%3E");
   --i-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M4 1h1v1h-1zM4 2h1v1h-1zM4 3h1v1h-1zM1 4h7v1h-7zM4 5h1v1h-1zM4 6h1v1h-1zM4 7h1v1h-1z'/%3E%3C/svg%3E");
@@ -38,6 +39,7 @@
 }
 .icon{display:inline-block;flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .i-cursor{--i:var(--i-cursor)}
+.i-auto{--i:var(--i-auto)}
 .i-draw{--i:var(--i-draw)}
 .i-fit{--i:var(--i-fit)}
 .i-plus{--i:var(--i-plus)}

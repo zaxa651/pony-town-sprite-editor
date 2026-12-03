@@ -84,6 +84,7 @@
   <div class="tool-rail" role="toolbar" aria-label="Инструменты холста">
     <button id="selectTool" class="tool active" title="Выбор и перемещение · V" aria-label="Выбор"><i class="icon i-cursor" aria-hidden="true"></i></button>
     <button id="drawTool" class="tool" title="Нарисовать выбранную форму · R" aria-label="Рисовать"><i class="icon i-draw" aria-hidden="true"></i></button>
+    <button id="autoBtn" class="tool" title="Подобрать коллизию автоматически · A" aria-label="Автоколлизия"><i class="icon i-auto" aria-hidden="true"></i></button>
     <span class="separator"></span>
     <button id="fitView" class="tool" title="Показать объект целиком · F" aria-label="Вписать"><i class="icon i-fit" aria-hidden="true"></i></button>
     <button id="zoomIn" class="tool" title="Увеличить" aria-label="Увеличить"><i class="icon i-plus" aria-hidden="true"></i></button>
@@ -177,6 +178,18 @@
     <div class="button-row"><button id="duplicateRegion">Дублировать</button><button id="deleteRegion" class="danger">Удалить</button></div>
     <div id="selectedProps">Выберите область на холсте или в списке.</div>
 
+    <h2>Автоколлизия</h2>
+    <button id="autoRun" class="wide"><i class="icon i-auto" aria-hidden="true"></i>Подобрать автоматически</button>
+    <div id="autoPanel" class="auto-panel" hidden>
+      <label>Образец<select id="autoSample"></select></label>
+      <div class="auto-shape" role="radiogroup" aria-label="Форма автоколлизии">
+        <label class="chip"><input type="radio" name="autoShape" value="simple" checked><span>Простая</span></label>
+        <label class="chip"><input type="radio" name="autoShape" value="contour"><span>По контуру</span></label>
+      </div>
+      <label class="auto-depth"><span>Глубина</span><input id="autoDepth" type="range" min="1" max="24" value="8"><output id="autoDepthValue" for="autoDepth"></output></label>
+    </div>
+    <div class="settings-note" id="autoNote" role="status">Заменит формы коллизии, кроме закрытых на замок. Клавиша A.</div>
+
     <h2>Новая область</h2>
     <div class="shape-row"><select id="collisionShape" aria-label="Форма новой области" data-tip="Выбирает реальные формы из entity-кода: Rect, Rounded, taper, skew и triangle.">
       <option value="colliderRect">Rect</option>
@@ -227,6 +240,7 @@
   <dl class="keys">
     <div><dt><kbd>V</kbd></dt><dd>выбор и перемещение</dd></div>
     <div><dt><kbd>R</kbd></dt><dd>рисовать область</dd></div>
+    <div><dt><kbd>A</kbd></dt><dd>подобрать коллизию автоматически</dd></div>
     <div><dt><kbd>F</kbd></dt><dd>вписать объект</dd></div>
     <div><dt><kbd>Del</kbd></dt><dd>удалить область</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>отменить рисование</dd></div>

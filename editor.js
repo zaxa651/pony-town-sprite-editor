@@ -1724,6 +1724,76 @@ function renderProps() {
   if(b.type==='trigger') field('itemType','Тип предмета (выражение TS)',b.itemType||'','text');
   const help=document.createElement('div');help.className='settings-note';help.textContent=b.locked?'Область закреплена. Снимите закрепление в списке.':EC.collisionTypes.has(b.type)?`${EC.segments(b).length} сегм. · tall блокирует ходьбу и полёт; exact отключает расширение на размер персонажа.`:'Размеры и координаты заданы в пикселях от (0, 0).';host.append(help);
 }
+/* ---------- Автоколлизия ----------
+ * Контуры и образцы считает EditorCore, здесь только пиксели, панель и отмена. */
+let autoState=null;
+const autoExtents=new Map(), FIXED_ANCHOR=['collectable','flatCollectable','decal'];
+// Контур цветного слоя (без тени), координаты от точки (0, 0).
+function autoExtent(s,ox,oy,slot=0) {
+  if(!s) return null;
+  if(s.kind==='runtime') return s.runtimeBounds?EC.rectExtent(s.runtimeBounds):null;
+  const key=`${s.name}|${slot}|${ox}|${oy}|${imageLoadVersion}`;
+  if(!autoExtents.has(key)) {
+    if(autoExtents.size>1500) autoExtents.clear();
+    const copy=s.sheet===0||s.kind==='shadowOnly'?s:{...s,index:s.animation?.[0]??s.spriteIndexes?.[0]??s.index,animation:undefined,kind:'static'};
+    const c=composeSpriteCanvas(copy,slot),meta=c?._spriteMeta;
+    let extent=null;
+    if(c) {const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;extent=EC.spriteExtent(Uint8Array.from({length:c.width*c.height},(_,i)=>rgba[i*4+3]),c.width,c.height,-(meta?.ox||0)-ox,-(meta?.oy||0)-oy);}
+    autoExtents.set(key,extent);
+  }
+  return autoExtents.get(key);
+}
+function autoSamples(name) {
+  const family=EC.spriteFamily(name);
+  return gameEntities.filter(e=>!FIXED_ANCHOR.includes(e.regType)&&(e.spriteName===name||EC.spriteFamily(e.spriteName)===family)).map(e=>({
+    label:e.strName,typeName:e.engineSource?.typeName,spriteName:e.spriteName,boxes:e.boxes,
+    extent:autoExtent(exportsMap.find(s=>s.name===e.spriteName),e.ox,e.oy,e.palette)
+  }));
+}
+function autoKey() {return JSON.stringify([boxes,$('ox').value,$('oy').value]);}
+function runAuto(change={}) {
+  if(!$('autoPanel')) return; // Страница без панели автоколлизии.
+  if(!selectedSprite) {toast('Сначала выберите спрайт.');return;}
+  const identity=draftIdentity(projectData());
+  // Подстройка сразу после «Авто» продолжает тот же шаг отмены.
+  if(!autoState||autoState.identity!==identity||autoState.result!==autoKey()) {
+    const ox=Number($('ox').value)||0,oy=Number($('oy').value)||0,source=window.LivePreview?.source;
+    let extent=autoExtent(selectedSprite,ox,oy,Number($('paletteIdx').value)||0);
+    if(!extent) {toast('У этого спрайта нет непрозрачных пикселей.');return;}
+    if(selectedSprite.kind==='runtime') {const r=gameEntities.find(e=>e.engineSource?.typeName===source?.typeName);if(r) extent=EC.rectExtent({...extent,x:extent.x+r.ox-ox,y:extent.y+r.oy-oy});}
+    const spriteName=selectedSprite.name,found=EC.findSimilar({spriteName,typeName:source?.typeName,extent},autoSamples(spriteName));
+    const same=autoState?.identity===identity?autoState:null;
+    saveState();
+    autoState={identity,spriteName,extent,ox,oy,boxes:JSON.parse(JSON.stringify(boxes)),samples:found.list,usuallyEmpty:found.usuallyEmpty,
+      moveAnchor:!source&&!boxes.length&&!FIXED_ANCHOR.includes($('regType').value),
+      sample:Math.min(same?.sample??0,found.list.length),depth:null};
+  }
+  Object.assign(autoState,change);
+  const a=autoState,sample=a.samples[a.sample]||null,contour=document.querySelector('[name=autoShape]:checked').value==='contour';
+  let extent=a.extent,ox=a.ox,oy=a.oy;
+  if(a.moveAnchor) {const p=EC.autoAnchor(extent,sample);ox+=p.x;oy+=p.y;extent={...extent,x:extent.x-p.x,y:extent.y-p.y,rows:extent.rows.map(r=>r&&[r[0]-p.x,r[1]-p.x])};}
+  const made=EC.autoCollision({extent,spriteName:a.spriteName,sample,contour,depth:a.depth});
+  const kept=a.boxes.filter(b=>b.locked||!EC.collisionTypes.has(b.type)),extras=made.extras.filter((b,i,all)=>!kept.some(k=>k.type===b.type)&&all.findIndex(v=>v.type===b.type)===i);
+  const colliders=made.colliders.map(b=>({...b,id:newRegionId()}));
+  boxes=[...colliders,...kept.map(b=>({...b})),...extras.map(b=>({...b,id:newRegionId()}))];
+  selectedBox=colliders[0].id; $('ox').value=ox; $('oy').value=oy; $('showRegions').checked=true;
+  a.result=autoKey();
+  $('autoSample').replaceChildren(...a.samples.map((s,i)=>new Option(s.label,i)),new Option('Только пиксели',a.samples.length));
+  $('autoSample').value=a.sample;
+  $('autoDepth').max=made.maxDepth; $('autoDepth').value=made.depth; $('autoDepthValue').textContent=made.depth+' px';
+  a.note=(sample?`По образцу ${sample.label}.`:a.samples.length||a.usuallyEmpty?'По пикселям спрайта.':'По пикселям спрайта: похожих объектов с коллизией в игре нет.')+(a.usuallyEmpty?' У большинства похожих объектов коллизии нет — возможно, она не нужна.':'')+' Проверьте глубину основания.';
+  updateSpriteInfo(); refreshEditor();
+}
+function pressAuto() {
+  runAuto(autoState?.result===autoKey()?{sample:0,depth:null}:{});
+  if(autoState?.result===autoKey()) toast(autoState.samples[autoState.sample]?'Коллизия по образцу '+autoState.samples[autoState.sample].label:'Коллизия по пикселям спрайта');
+}
+function syncAutoPanel() {
+  if(!$('autoPanel')) return;
+  const active=!!autoState&&autoState.identity===draftIdentity(projectData());
+  $('autoPanel').hidden=!active;
+  $('autoNote').textContent=active?autoState.note||'':'Заменит формы коллизии, кроме закрытых на замок. Клавиша A.';
+}
 function duplicateRegion() {
   const b=boxes.find(x=>x.id===selectedBox);if(!b)return;saveState();
   const clone={...b,id:newRegionId(),x:b.x+4,y:b.y+4,locked:false};delete clone.sourceFunctionId;boxes.push(clone);selectedBox=clone.id;refreshEditor();
@@ -1778,7 +1848,7 @@ function generate() {
   if(window.LivePreview?.available){$('code').textContent=LivePreview.exportCode(output,$('code').textContent);if(LivePreview.error)warnings.push(LivePreview.error);}
   $('warnings').textContent=warnings.join('\n');
   const invalid=!data.sprite||duplicateSourceName||dynamicGeometry||warnings.some(s=>/пустые|идентификатор/.test(s));
-  $('copy').disabled=invalid;
+  $('copy').disabled=invalid;syncAutoPanel();
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
   scheduleDraft();
 }
@@ -1860,6 +1930,12 @@ window.addEventListener('pointerup',()=>{renderLayers();scheduleDraft();});
 function initEditor() {
   try{draftBeforeLoad=JSON.parse(localStorage.getItem(draftKey));}catch(e){draftBeforeLoad=null;}
   initGameFunctionUI();renderApiList();renderShapeExtra();renderLayers();renderProps();resize();generate();
+  if($('autoPanel')) {
+  $('autoBtn').onclick=pressAuto;$('autoRun').onclick=pressAuto;
+  $('autoSample').onchange=()=>runAuto({sample:Number($('autoSample').value),depth:null});
+  $('autoDepth').oninput=()=>runAuto({depth:Number($('autoDepth').value)});
+  document.querySelectorAll('[name=autoShape]').forEach(input=>input.onchange=()=>runAuto());
+  }
   $('addShape').onclick=addShape;$('collisionShape').onchange=renderShapeExtra;
   $('selectTool').onclick=()=>setTool('select');$('drawTool').onclick=()=>setTool('draw');
   $('fitView').onclick=fitView;$('zoomOut').onclick=()=>{zoom=Math.max(.25,zoom/1.25);draw();};$('zoomIn').onclick=()=>{zoom=Math.min(16,zoom*1.25);draw();};$('zoomReset').onclick=()=>{zoom=1;panX=panY=0;draw();};
@@ -1900,6 +1976,7 @@ function initEditor() {
     if(key==='escape'){drawingRegion=null;dragging=null;setTool('select');return;}
     if(ctrl||e.altKey)return;
     if(e.key==='?'){e.preventDefault();$('helpDialog').showModal();return;}
+    if(e.code==='KeyA'&&!e.repeat&&window.LivePreview?.state?.mode!=='walk'){pressAuto();return;}
     if(key==='r')setTool('draw');if(key==='v')setTool('select');if(key==='f')fitView();
     if(!e.shiftKey&&selectedBox&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
       const b=boxes.find(b=>b.id===selectedBox);if(!b||b.locked)return;e.preventDefault();saveState();b.x+=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;b.y+=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;refreshEditor();
