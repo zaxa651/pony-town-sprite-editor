@@ -1496,22 +1496,85 @@ function applyRegistrationAnchor() {
   }
   updateSpriteInfo();
 }
-function selectSprite(s) {
-  saveState();
-  if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}
+// Объекты игры, которые используют этот спрайт. Первым идёт вариант с палитрой 0.
+function entitiesOf(name) {return gameEntities.filter(e=>e.spriteName===name).sort((a,b)=>(a.palette?1:0)-(b.palette?1:0));}
+const lastVariant=new Map(); // спрайт → объект игры, открытый последним ('' — новый объект)
+// Общий захват семейства: у всех яблок в entities.ts одна позиция во рту.
+function familyPickable(s) {
+  const family=EC.spriteFamily(s.name),list=gameEntities.filter(e=>EC.spriteFamily(e.spriteName)===family),first=list[0]?.behavior?.pickable;
+  return list.length>=3&&first&&list.every(e=>JSON.stringify(e.behavior?.pickable)===JSON.stringify(first))?list:null;
+}
+function blankSettings(s) {
+  const sp=getSpriteData(s),blank={varName:s.name.replace(/[^A-Za-z0-9_$]/g,'_'),strName:s.name.replace(/_/g,'-').toLowerCase(),regType:'doodad',palette:0,
+    ox:sp?Math.floor(sp.w/2)+sp.ox:0,oy:sp?sp.h+sp.oy-1:0,behavior:{}};
+  const family=window.LivePreview?.available&&!entitiesOf(s.name).length?familyPickable(s):null,extent=family&&autoExtent(s,0,0);
+  if(extent) {
+    // Позиция во рту считается от точки (0, 0), поэтому точка берётся с того же образца.
+    const near=autoSamples(s.name).filter(v=>v.extent).sort((a,b)=>Math.abs(a.extent.w-extent.w)+Math.abs(a.extent.h-extent.h)-Math.abs(b.extent.w-extent.w)-Math.abs(b.extent.h-extent.h))[0];
+    if(near) {const p=EC.autoAnchor(extent,near);blank.ox=p.x;blank.oy=p.y;blank.behavior={pickable:JSON.parse(JSON.stringify(family[0].behavior.pickable))};}
+  }
+  return blank;
+}
+// Черновик создаётся и при простом просмотре; настроенным считается только изменённый.
+function isUntouched(d,s) {
+  if(d.boxes?.length||d.gameFunctions?.length||d.extraCode?.length) return false;
+  const sp=getSpriteData(s),blank=blankSettings(s),empty=JSON.stringify(d.behavior||{})==='{}';
+  const anchor=(ox,oy)=>d.ox===ox&&d.oy===oy;
+  return ['varName','strName','regType'].every(k=>d[k]===blank[k])&&!d.palette&&(JSON.stringify(d.behavior||{})===JSON.stringify(blank.behavior)&&anchor(blank.ox,blank.oy)||empty&&anchor(sp?Math.floor(sp.w/2)+sp.ox:0,sp?sp.h+sp.oy-1:0));
+}
+// Сравнение с объектом игры: просто открытый объект не считается изменённым.
+function isEditedEntity(d) {
+  const e=gameEntities.find(e=>e.engineSource?.typeName===d.engineSource?.typeName);if(!e) return true;
+  const key=v=>JSON.stringify([Number(v.ox)||0,Number(v.oy)||0,Number(v.palette)||0,v.behavior||{},(v.boxes||[]).map(b=>[b.type,b.x,b.y,b.w,b.h,b.tall!==false,!!b.exact,b.stepsCount??2]),v.gameFunctions?.length||0]);
+  return key(d)!==key(e);
+}
+function rememberDraft() {if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}}
+function openEntity(e) {
+  rememberDraft();
+  const draft={...e,sprite:exportsMap.find(s=>s.name===e.spriteName)};
+  if(e.engineSource){draft.varName=e.varName.replace(/[^\w$]/g,'_')+'Edited';draft.strName=e.strName+'-edited';}
+  const saved=spriteDrafts.get(draftIdentity(draft));
+  lastVariant.set(e.spriteName,e.varName);
+  importProject(e.engineSource&&saved?saved:draft);
+}
+function selectSprite(s,{blank=false}={}) {
+  const own=spriteDrafts.get(s.name),variants=blank?[]:entitiesOf(s.name),last=lastVariant.get(s.name);
+  // Настроенный в игре спрайт открывает свои настройки, если для него нет собственного черновика.
+  if(variants.length&&last!==''&&(last||!own||own.engineSource||isUntouched(own,s))) {
+    try{openEntity(variants.find(e=>e.varName===last)||variants[0]);return;}catch(error){toast(error.message);}
+  }
+  saveState(); rememberDraft();
+  if(blank) lastVariant.set(s.name,'');
   stopAnimation(); animationFrame=0;
   const draft=spriteDrafts.get(s.name);
-  if(draft) restoreState(JSON.stringify(draft));
+  if(draft&&!(isUntouched(draft,s))) restoreState(JSON.stringify(draft));
   else {
-    if(window.LivePreview?.available)LivePreview.clear();
+    const start=blankSettings(s);
+    if(window.LivePreview?.available){LivePreview.clear();Object.assign(LivePreview.behavior,start.behavior);LivePreview.invalidate();LivePreview.syncControls();}
     selectedSprite=s; selectedBox=null; boxes=[]; gameFunctions=[]; preservedMixins=[];
-    $('varName').value=s.name.replace(/[^A-Za-z0-9_$]/g,'_');
-    $('strName').value=s.name.replace(/_/g,'-').toLowerCase();
-    $('regType').value='doodad'; $('paletteIdx').value=0;
-    const sp=getSpriteData(s); $('ox').value=sp?Math.floor(sp.w/2)+sp.ox:0; $('oy').value=sp?sp.h+sp.oy-1:0;
+    for(const id of ['varName','strName','regType','ox','oy']) $(id).value=start[id];
+    $('paletteIdx').value=0;
     invalidateSpriteCache(); updateSpriteInfo(); renderList(); renderLayers(); renderProps(); renderFunctionList(); draw(); generate();
   }
   fitView(); scheduleDraft();
+}
+function syncVariant() {
+  if(!$('variantRow')) return;
+  const list=selectedSprite?entitiesOf(selectedSprite.name):[],source=window.LivePreview?.available?LivePreview.source:null;
+  const current=list.find(e=>e.engineSource&&e.engineSource.typeName===source?.typeName);
+  const select=$('entityVariant'),key=list.map(e=>e.varName).join();
+  $('variantRow').hidden=!list.length;
+  if(select.dataset.key!==key) {select.dataset.key=key;select.replaceChildren(...list.map(e=>new Option('Из игры: '+e.strName,e.varName)),new Option('Новый объект с этим спрайтом',''));}
+  select.value=current?.varName||''; $('gameEntity').value=current?.varName||'';
+  const pick=window.LivePreview?.available?LivePreview.behavior.pickable:null;
+  $('holdInfo').hidden=!pick; $('addPickable').disabled=!!pick; // Готовую позицию кнопка не затирает.
+  if(pick) $('holdInfo').textContent=`Во рту: x ${Number(pick.x)||0}, y ${Number(pick.y)||0} — показать`;
+}
+function showHeld() {
+  document.querySelector('[data-inspector="behavior"]').click();
+  LivePreview.setState({mode:'pony'}); LivePreview.syncControls();
+  if(matchMedia('(max-width:900px)').matches) document.querySelector('.mobile-tabs [data-panel="canvas"]').click();
+  fitView();
 }
 function renderShadowSprite(sp,color=0x0000004d) {
   const c=renderColorSprite(sp,palettes[0]);if(!c)return null;
@@ -1536,11 +1599,7 @@ async function loadGameEntities() {
     $('gameEntityPanel').hidden=!gameEntities.length;$('entityCount').textContent=gameEntities.length;
     select.onchange=()=> {
       const e=gameEntities.find(e=>e.varName===select.value);if(!e)return;
-      if(selectedSprite){const current=JSON.parse(makeState());spriteDrafts.set(draftIdentity(current),current);}
-      const draft={...e,sprite:exportsMap.find(s=>s.name===e.spriteName)};
-      if(e.engineSource){draft.varName=e.varName.replace(/[^\w$]/g,'_')+'Edited';draft.strName=e.strName+'-edited';}
-      const saved=spriteDrafts.get(draftIdentity(draft));
-      try{importProject(saved||draft);}catch(error){toast(error.message);}
+      try{openEntity(e);}catch(error){toast(error.message);}
     };
   }catch(e){/* A static server can still use the bundled sprites. */}
 }
@@ -1551,8 +1610,10 @@ function renderList() {
   host.replaceChildren();
   if(!matches.length) { const empty=document.createElement('div');empty.className='empty';empty.textContent=exportsMap.length?'По этому запросу спрайтов нет.':'Загрузите файлы проекта или запустите start.bat.';host.append(empty);return; }
   const fragment=document.createDocumentFragment();
+  const inGame=new Set(gameEntities.map(e=>e.spriteName)),edited=new Set();
+  for(const d of spriteDrafts.values()) if(d.sprite&&(d.engineSource?isEditedEntity(d):!isUntouched(d,d.sprite))) edited.add(d.sprite.name);
   for(const s of matches.slice(0,listLimit)) {
-    const d=document.createElement('div');d.className='sprite'+(selectedSprite?.name===s.name?' active':'')+(spriteDrafts.has(s.name)?' edited':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-pressed',String(selectedSprite?.name===s.name));
+    const d=document.createElement('div');d.className='sprite'+(selectedSprite?.name===s.name?' active':'')+(edited.has(s.name)?' edited':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-pressed',String(selectedSprite?.name===s.name));
     const key=s.name+'|'+imageLoadVersion;
     if(!thumbnailCache.has(key)) {
       const mini=composeSpriteCanvas(s,0); thumbnailCache.set(key,mini?mini.toDataURL():null);
@@ -1563,7 +1624,7 @@ function renderList() {
     img.onload=()=>{const k=Math.max(1,Math.min(4,Math.floor(Math.min(84/img.naturalWidth,60/img.naturalHeight))));img.width=img.naturalWidth*k;img.height=img.naturalHeight*k;};
     if(thumbnailCache.get(key)) img.src=thumbnailCache.get(key);
     const name=document.createElement('span');name.className='name';name.textContent=s.name;
-    d.title=s.name+' · '+(s.animation?`${s.animation.length} кадров`:(getSpriteData(s)?.w||0)+' × '+(getSpriteData(s)?.h||0)+' px')+(spriteDrafts.has(s.name)?' · настроен':'');
+    d.title=s.name+' · '+(s.animation?`${s.animation.length} кадров`:(getSpriteData(s)?.w||0)+' × '+(getSpriteData(s)?.h||0)+' px')+(edited.has(s.name)?' · изменён вами':inGame.has(s.name)?' · настроен в игре':'');
     const shelf=document.createElement('span');shelf.className='shelf';shelf.append(img);d.append(shelf,name);d.onclick=()=>selectSprite(s);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectSprite(s);}};
     fragment.append(d);
   }
@@ -1848,7 +1909,7 @@ function generate() {
   if(window.LivePreview?.available){$('code').textContent=LivePreview.exportCode(output,$('code').textContent);if(LivePreview.error)warnings.push(LivePreview.error);}
   $('warnings').textContent=warnings.join('\n');
   const invalid=!data.sprite||duplicateSourceName||dynamicGeometry||warnings.some(s=>/пустые|идентификатор/.test(s));
-  $('copy').disabled=invalid;syncAutoPanel();
+  $('copy').disabled=invalid;syncAutoPanel();syncVariant();
   $('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;
   scheduleDraft();
 }
@@ -1893,7 +1954,7 @@ async function tryAutoLoadProject() {
       await loadGameEntities();
       $('sourceState').textContent=`● ${source.label} · ${gameEntities.length} объектов · ${exportsMap.length} спрайта`;
       if(draftBeforeLoad?.current?.sprite) {
-        try {spriteDrafts=new Map(draftBeforeLoad.drafts||[]);importProject(draftBeforeLoad.current);history=[];future=[];generate();}
+        try {spriteDrafts=new Map(draftBeforeLoad.drafts||[]);importProject(draftBeforeLoad.current);if(selectedSprite&&!draftBeforeLoad.current.engineSource&&isUntouched(draftBeforeLoad.current,selectedSprite))selectSprite(selectedSprite);history=[];future=[];generate();}
         catch(e){toast('Черновик не восстановлен: '+e.message);selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}
       } else {
         const initial=gameEntities.find(e=>e.varName==='bench1');
@@ -1935,6 +1996,10 @@ function initEditor() {
   $('autoSample').onchange=()=>runAuto({sample:Number($('autoSample').value),depth:null});
   $('autoDepth').oninput=()=>runAuto({depth:Number($('autoDepth').value)});
   document.querySelectorAll('[name=autoShape]').forEach(input=>input.onchange=()=>runAuto());
+  }
+  if($('variantRow')) {
+    $('entityVariant').onchange=()=>{const e=gameEntities.find(e=>e.varName===$('entityVariant').value);if(e)try{openEntity(e);}catch(error){toast(error.message);}else if(selectedSprite)selectSprite(selectedSprite,{blank:true});};
+    $('holdInfo').onclick=showHeld;
   }
   $('addShape').onclick=addShape;$('collisionShape').onchange=renderShapeExtra;
   $('selectTool').onclick=()=>setTool('select');$('drawTool').onclick=()=>setTool('draw');

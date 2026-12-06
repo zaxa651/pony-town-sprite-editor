@@ -119,6 +119,8 @@
 
   <div class="inspector-body">
   <div id="entityOrigin" class="settings-note"></div>
+  <label id="variantRow" class="variant-row" hidden>Настройки объекта<select id="entityVariant"></select></label>
+  <button id="holdInfo" class="hold-info" title="Открыть захват и показать предмет во рту у пони" hidden></button>
 
   <div data-inspector-panel="scene" class="preview-controls" hidden>
     <label>Режим<select data-preview="mode" id="previewMode"><option value="object">На земле</option><option value="pony">У пони во рту</option><option value="bat">В лапах летучей мыши</option><option value="walk">Проверить проход персонажем</option></select></label>
@@ -136,7 +138,7 @@
   </div>
 
   <div data-inspector-panel="behavior" class="preview-controls" hidden>
-    <h2>Захват предмета</h2>
+    <h2>Захват: позиция во рту</h2>
     <div class="props"><label>pickableX<input data-behavior="pickable.x" type="number"></label><label>pickableY<input data-behavior="pickable.y" type="number"></label><label>Лапы: grip X<input data-behavior="pickable.batGrip.x" type="number"></label><label>Лапы: grip Y<input data-behavior="pickable.batGrip.y" type="number"></label></div>
     <div class="button-row"><button id="addPickable">Добавить захват</button></div>
     <h2>Источник света</h2>

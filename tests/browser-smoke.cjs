@@ -87,11 +87,11 @@ async function main(){
     assert.equal(await evaluate('boxes[2].w'),40);assert.equal(await evaluate('boxes[2].h'),20);
     const snapshot=await evaluate('JSON.stringify(projectData())');await evaluate(`importProject(JSON.parse(${JSON.stringify(snapshot)}));`);assert.equal(await evaluate('boxes.length'),3);
     // Local palette slots and automatic collectable anchors match game helpers.
-    await evaluate(`selectSprite(exportsMap.find(s=>s.sheet===1&&s.paletteIds?.length>1&&!s.animation&&s.kind!=='spritesPalette')); $('paletteIdx').value=1; generate();`);
+    await evaluate(`selectSprite(exportsMap.find(s=>s.sheet===1&&s.paletteIds?.length>1&&!s.animation&&s.kind!=='spritesPalette'),{blank:true}); $('paletteIdx').value=1; generate();`);
     assert.equal(await evaluate('projectData().palette'),1);
     await evaluate(`$('regType').value='collectable'; $('regType').dispatchEvent(new Event('change'));`);
     assert.equal(await evaluate('Number($("oy").value)'),await evaluate('currentSprite().h-1'));
-    await evaluate(`selectSprite(exportsMap.find(s=>s.sheet===1&&s.animation?.length>1)); $('playAnimation').click(); $('playAnimation').click();`);await sleep(180);
+    await evaluate(`selectSprite(exportsMap.find(s=>s.sheet===1&&s.animation?.length>1),{blank:true}); $('playAnimation').click(); $('playAnimation').click();`);await sleep(180);
     assert.ok(await evaluate('LivePreview.time>0'));await evaluate('stopAnimation();');
     await evaluate(`importProject(JSON.parse(${JSON.stringify(snapshot)}));`);
     await evaluate(`$('showMask').checked=true;draw();`);assert.equal(await evaluate(`EC.maskRects(boxes,true).length>0`),true);
@@ -100,7 +100,7 @@ async function main(){
     // Drafts survive switching sprites and reloading the page.
     const sprite=await evaluate('selectedSprite.name');
     const sourceType=await evaluate('projectData().engineSource?.typeName');
-    await evaluate('selectSprite(exportsMap.find(s=>s.name!==selectedSprite.name && s.sheet===1));');assert.equal(await evaluate('boxes.length'),0);
+    await evaluate('selectSprite(exportsMap.find(s=>s.name!==selectedSprite.name && s.sheet===1),{blank:true});');assert.equal(await evaluate('boxes.length'),0);
     if(sourceType)await evaluate(`$('gameEntity').value=gameEntities.find(e=>e.engineSource?.typeName===${JSON.stringify(sourceType)}).varName;$('gameEntity').dispatchEvent(new Event('change'));`);
     else await evaluate(`selectSprite(exportsMap.find(s=>s.name===${JSON.stringify(sprite)}));`);assert.equal(await evaluate('boxes.length'),3);
     await sleep(500);await call('Page.reload');await sleep(250);
@@ -151,8 +151,24 @@ async function main(){
     await call('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68});await sleep(450);await call('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
     assert.ok(await evaluate('LivePreview.player.x < -45'));
     assert.equal(await evaluate('LivePreview.error'),'');
+    // Clicking a sprite that the game already configures opens the game's own settings.
+    await evaluate(`LivePreview.setState({mode:'object'});spriteDrafts.clear();lastVariant.clear();$('search').value='apple_1';$('search').oninput();window.clickSprite=name=>[...document.querySelectorAll('#spriteList .sprite')].find(d=>d.querySelector('.name').textContent===name).click();clickSprite('apple_1');`);
+    assert.deepEqual(await evaluate('[LivePreview.source.typeName,LivePreview.behavior.pickable.x,LivePreview.behavior.pickable.y,$("holdInfo").hidden,$("entityVariant").options.length,document.querySelector(`[data-behavior="pickable.x"]`).value,$("gameEntity").value]'),['apple',29,47,false,3,'29','apple']);
+    assert.equal(await evaluate('document.querySelectorAll("#spriteList .edited").length'),0);
+    await evaluate(`$('holdInfo').click()`);assert.deepEqual(await evaluate('[LivePreview.state.mode,document.querySelector(`[data-inspector-panel="behavior"]`).hidden,LivePreview.error]'),['pony',false,'']);
+    await evaluate(`{LivePreview.setState({mode:'object'});document.querySelector('[data-inspector="geometry"]').click();const input=document.querySelector('[data-behavior="pickable.x"]');input.value=33;input.dispatchEvent(new Event('change'));}`);
+    assert.ok(await evaluate('$("code").textContent.includes("mixPickable(33, 47")'));
+    await evaluate(`$('entityVariant').value='appleGreen';$('entityVariant').dispatchEvent(new Event('change'));`);assert.deepEqual(await evaluate('[LivePreview.source.typeName,projectData().palette,LivePreview.behavior.pickable.x]'),['apple-green',1,29]);
+    await evaluate(`$('entityVariant').value='apple';$('entityVariant').dispatchEvent(new Event('change'));`);assert.equal(await evaluate('LivePreview.behavior.pickable.x'),33);
+    assert.equal(await evaluate('renderList(),document.querySelectorAll("#spriteList .edited").length'),1);
+    // A new object keeps its own draft; an unlisted apple inherits the grip shared by the family.
+    await evaluate(`$('entityVariant').value='';$('entityVariant').dispatchEvent(new Event('change'));addShape();`);assert.equal(await evaluate('LivePreview.source'),null);
+    await evaluate(`selectSprite(exportsMap.find(s=>s.name==='apple_green_apple'))`);assert.deepEqual(await evaluate('[LivePreview.source,LivePreview.behavior.pickable.x,LivePreview.behavior.pickable.y,boxes.length]'),[null,29,47,0]);
+    await evaluate(`selectSprite(exportsMap.find(s=>s.name==='apple_1'))`);assert.deepEqual(await evaluate('[LivePreview.source,boxes.length]'),[null,1]);
+    const opened=await evaluate(`(()=>{spriteDrafts.clear();lastVariant.clear();const failed=[];let held=0,count=0;for(const name of [...new Set(gameEntities.filter(e=>e.behavior?.pickable).map(e=>e.spriteName))]){selectedSprite=null;selectSprite(exportsMap.find(s=>s.name===name));count++;const e=gameEntities.find(e=>e.engineSource.typeName===LivePreview.source?.typeName);if(!e||JSON.stringify(e.behavior)!==JSON.stringify(LivePreview.behavior)||LivePreview.error)failed.push(name);else if(LivePreview.behavior.pickable)held++;}return {count,held,failed};})()`);
+    assert.deepEqual(opened.failed,[]);console.log('Game settings opened from the library:',JSON.stringify(opened));
     // Automatic collision: one undo step for the press and its fine tuning.
-    await evaluate(`LivePreview.setState({mode:'object'});spriteDrafts.clear();selectSprite(exportsMap.find(s=>s.name==='barrel'));boxes=[];$('ox').value=1;$('oy').value=2;refreshEditor();history=[];future=[];canvas.focus();`);
+    await evaluate(`LivePreview.setState({mode:'object'});spriteDrafts.clear();selectSprite(exportsMap.find(s=>s.name==='barrel'),{blank:true});boxes=[];$('ox').value=1;$('oy').value=2;refreshEditor();history=[];future=[];canvas.focus();`);
     const autoBefore=await evaluate('autoKey()'),press=async(key,code,vk)=>{await call('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:vk,text:key});await call('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk});};
     assert.equal(await evaluate('$("autoPanel").hidden'),true);
     await press('a','KeyA',65);
@@ -165,7 +181,7 @@ async function main(){
     await evaluate(`$('undoBtn').click()`);assert.equal(await evaluate('autoKey()'),autoBefore);await evaluate(`$('redoBtn').click()`);assert.ok(await evaluate('boxes.length>1'));
     await evaluate(`importProject(JSON.parse(${JSON.stringify(autoJson)}));`);assert.equal(await evaluate('boxes.length'),JSON.parse(autoJson).boxes.length);
     // Locked regions and an existing platform survive; typing "a" in a field does nothing.
-    await evaluate(`document.querySelector('[name=autoShape][value=simple]').checked=true;selectSprite(exportsMap.find(s=>s.name==='bench_1'));boxes=[{id:'keep',type:'colliderRect',x:1,y:2,w:3,h:4,tall:true,exact:false,locked:true},{id:'plat',type:'walkable',x:5,y:6,w:7,h:8},{id:'old',type:'colliderRect',x:90,y:90,w:9,h:9}];refreshEditor();$('autoBtn').click();`);
+    await evaluate(`document.querySelector('[name=autoShape][value=simple]').checked=true;selectSprite(exportsMap.find(s=>s.name==='bench_1'),{blank:true});boxes=[{id:'keep',type:'colliderRect',x:1,y:2,w:3,h:4,tall:true,exact:false,locked:true},{id:'plat',type:'walkable',x:5,y:6,w:7,h:8},{id:'old',type:'colliderRect',x:90,y:90,w:9,h:9}];refreshEditor();$('autoBtn').click();`);
     assert.deepEqual(await evaluate('[boxes.some(b=>b.id==="keep"&&b.locked),boxes.filter(b=>b.type==="walkable").map(b=>b.id).join(),boxes.some(b=>b.id==="old"),boxes.length]'),[true,'plat',false,3]);
     await evaluate(`$('search').value='';$('search').focus();window.autoTyped=autoKey();`);await press('a','KeyA',65);assert.equal(await evaluate('$("search").value+"|"+(autoKey()===autoTyped)'),'a|true');
     await evaluate(`$('search').value='';$('search').oninput();canvas.focus();`);

@@ -214,6 +214,8 @@ summary:hover::after{background:var(--text)}
 .inspector-tabs button:focus-visible{outline-offset:-4px}
 .inspector-body{padding:18px var(--pad) 20px}
 #entityOrigin:not(:empty){margin-bottom:10px}
+.variant-row{display:block;margin-bottom:10px}
+.hold-info{width:100%;margin-bottom:12px}
 [data-inspector-panel]{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 [data-inspector-panel]>h2,.code-head{margin-top:12px}
 .anchor-row{gap:4px}
