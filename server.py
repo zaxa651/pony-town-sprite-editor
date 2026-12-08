@@ -52,6 +52,21 @@ def prepare_engine():
 
 
 class EditorHandler(SimpleHTTPRequestHandler):
+    def send_response(self, code, message=None):
+        self._cache_header = False
+        super().send_response(code, message)
+
+    def send_header(self, keyword, value):
+        if keyword.lower() == 'cache-control':
+            self._cache_header = True
+        super().send_header(keyword, value)
+
+    def end_headers(self):
+        # Without this browsers may keep an old editor.js next to a new page.
+        if not getattr(self, '_cache_header', False):
+            self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
+
     def do_GET(self):
         path = urlsplit(self.path).path
         if path.startswith('/game-assets/'):

@@ -321,7 +321,7 @@
     document.querySelectorAll('[data-behavior]').forEach(input=>{input.addEventListener('change',()=>{const path=input.dataset.behavior;let value=input.type==='checkbox'?input.checked:input.type==='color'?((parseInt(input.value.slice(1),16)*256+255)>>>0):input.value===''?0:Number(input.value);mutateBehavior(path,value);});});
     $('previewReset')?.addEventListener('click',()=>{setState({time:0});player.x=-52;player.y=24;fitView();});
     $('previewStep')?.addEventListener('click',()=>setState({time:sceneTime+1/(currentData()?.fps||8),playing:false}));
-    $('addPickable')?.addEventListener('click',()=>{mutateBehavior('pickable',{x:30,y:45,batGrip:null});syncControls();});
+    $('addPickable')?.addEventListener('click',()=>{mutateBehavior('pickable',(typeof knownPickable==='function'&&knownPickable())||{x:30,y:45,batGrip:null});syncControls();});
     $('addPreviewLight')?.addEventListener('click',()=>{mutateBehavior('light',{enabled:true,color:0xffc36eff,dx:0,dy:0,w:192,h:144});syncControls();});
     document.addEventListener('keydown',e=>{if(state.mode!=='walk'||e.target.closest('input,textarea,select,[contenteditable=true]'))return;const key=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){keys.add(key);e.preventDefault();e.stopImmediatePropagation();}},true);
     document.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>keys.clear());raf=requestAnimationFrame(tick);

@@ -1504,6 +1504,19 @@ function familyPickable(s) {
   const family=EC.spriteFamily(s.name),list=gameEntities.filter(e=>EC.spriteFamily(e.spriteName)===family),first=list[0]?.behavior?.pickable;
   return list.length>=3&&first&&list.every(e=>JSON.stringify(e.behavior?.pickable)===JSON.stringify(first))?list:null;
 }
+// Позиция во рту из игры для открытого спрайта: своя или общая для семейства.
+function knownPickable() {
+  if(!selectedSprite) return null;
+  const pick=entitiesOf(selectedSprite.name).find(e=>e.behavior?.pickable)?.behavior.pickable||familyPickable(selectedSprite)?.[0].behavior.pickable;
+  return pick?JSON.parse(JSON.stringify(pick)):null;
+}
+// Сцена (режим, ночь, пол) общая для всех: при выборе другого предмета она остаётся.
+function sceneState() {
+  if(!window.LivePreview?.available) return undefined;
+  const {time,spriteIndex,spiderHeight,signRotation,signWest,signEast,signNorth,signSouth,...scene}=LivePreview.state;
+  return scene;
+}
+function hasOwnSetup(d) {return !!(d.boxes?.length||d.gameFunctions?.length||d.extraCode?.length||Object.keys(d.behavior||{}).length);}
 function blankSettings(s) {
   const sp=getSpriteData(s),blank={varName:s.name.replace(/[^A-Za-z0-9_$]/g,'_'),strName:s.name.replace(/_/g,'-').toLowerCase(),regType:'doodad',palette:0,
     ox:sp?Math.floor(sp.w/2)+sp.ox:0,oy:sp?sp.h+sp.oy-1:0,behavior:{}};
@@ -1535,19 +1548,20 @@ function openEntity(e) {
   if(e.engineSource){draft.varName=e.varName.replace(/[^\w$]/g,'_')+'Edited';draft.strName=e.strName+'-edited';}
   const saved=spriteDrafts.get(draftIdentity(draft));
   lastVariant.set(e.spriteName,e.varName);
-  importProject(e.engineSource&&saved?saved:draft);
+  const project=e.engineSource&&saved?saved:draft;
+  importProject({...project,preview:{...project.preview,...sceneState()}});
 }
 function selectSprite(s,{blank=false}={}) {
   const own=spriteDrafts.get(s.name),variants=blank?[]:entitiesOf(s.name),last=lastVariant.get(s.name);
   // Настроенный в игре спрайт открывает свои настройки, если для него нет собственного черновика.
-  if(variants.length&&last!==''&&(last||!own||own.engineSource||isUntouched(own,s))) {
+  if(variants.length&&last!==''&&(last||!own||own.engineSource||!hasOwnSetup(own))) {
     try{openEntity(variants.find(e=>e.varName===last)||variants[0]);return;}catch(error){toast(error.message);}
   }
   saveState(); rememberDraft();
   if(blank) lastVariant.set(s.name,'');
   stopAnimation(); animationFrame=0;
   const draft=spriteDrafts.get(s.name);
-  if(draft&&!(isUntouched(draft,s))) restoreState(JSON.stringify(draft));
+  if(draft&&!(isUntouched(draft,s))) restoreState(JSON.stringify({...draft,preview:{...draft.preview,...sceneState()}}));
   else {
     const start=blankSettings(s);
     if(window.LivePreview?.available){LivePreview.clear();Object.assign(LivePreview.behavior,start.behavior);LivePreview.invalidate();LivePreview.syncControls();}
@@ -1567,10 +1581,13 @@ function syncVariant() {
   if(select.dataset.key!==key) {select.dataset.key=key;select.replaceChildren(...list.map(e=>new Option('Из игры: '+e.strName,e.varName)),new Option('Новый объект с этим спрайтом',''));}
   select.value=current?.varName||''; $('gameEntity').value=current?.varName||'';
   const pick=window.LivePreview?.available?LivePreview.behavior.pickable:null;
-  $('holdInfo').hidden=!pick; $('addPickable').disabled=!!pick; // Готовую позицию кнопка не затирает.
+  const known=pick?null:window.LivePreview?.available&&knownPickable();
+  $('holdInfo').hidden=!pick&&!known; $('addPickable').disabled=!!pick; // Готовую позицию кнопка не затирает.
   if(pick) $('holdInfo').textContent=`Во рту: x ${Number(pick.x)||0}, y ${Number(pick.y)||0} — показать`;
+  else if(known) $('holdInfo').textContent=`Взять из игры: во рту x ${known.x}, y ${known.y}`;
 }
 function showHeld() {
+  if(!LivePreview.behavior.pickable) $('addPickable').click();
   document.querySelector('[data-inspector="behavior"]').click();
   LivePreview.setState({mode:'pony'}); LivePreview.syncControls();
   if(matchMedia('(max-width:900px)').matches) document.querySelector('.mobile-tabs [data-panel="canvas"]').click();
@@ -1611,7 +1628,7 @@ function renderList() {
   if(!matches.length) { const empty=document.createElement('div');empty.className='empty';empty.textContent=exportsMap.length?'По этому запросу спрайтов нет.':'Загрузите файлы проекта или запустите start.bat.';host.append(empty);return; }
   const fragment=document.createDocumentFragment();
   const inGame=new Set(gameEntities.map(e=>e.spriteName)),edited=new Set();
-  for(const d of spriteDrafts.values()) if(d.sprite&&(d.engineSource?isEditedEntity(d):!isUntouched(d,d.sprite))) edited.add(d.sprite.name);
+  for(const d of spriteDrafts.values()) if(d.sprite&&(d.engineSource?isEditedEntity(d):inGame.has(d.sprite.name)?hasOwnSetup(d):!isUntouched(d,d.sprite))) edited.add(d.sprite.name);
   for(const s of matches.slice(0,listLimit)) {
     const d=document.createElement('div');d.className='sprite'+(selectedSprite?.name===s.name?' active':'')+(edited.has(s.name)?' edited':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-pressed',String(selectedSprite?.name===s.name));
     const key=s.name+'|'+imageLoadVersion;

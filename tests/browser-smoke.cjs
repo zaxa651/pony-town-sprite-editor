@@ -151,11 +151,14 @@ async function main(){
     await call('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68});await sleep(450);await call('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
     assert.ok(await evaluate('LivePreview.player.x < -45'));
     assert.equal(await evaluate('LivePreview.error'),'');
+    // A stale cached script must not be combined with a new page.
+    assert.deepEqual(await evaluate(`Promise.all(['editor.js','index.html','game-assets/sprites.ts'].map(u=>fetch(u,{cache:'no-store'}).then(r=>/no-cache|no-store/.test(r.headers.get('cache-control')||''))))`),[true,true,true]);
     // Clicking a sprite that the game already configures opens the game's own settings.
-    await evaluate(`LivePreview.setState({mode:'object'});spriteDrafts.clear();lastVariant.clear();$('search').value='apple_1';$('search').oninput();window.clickSprite=name=>[...document.querySelectorAll('#spriteList .sprite')].find(d=>d.querySelector('.name').textContent===name).click();clickSprite('apple_1');`);
+    await evaluate(`LivePreview.setState({mode:'object'});spriteDrafts.clear();lastVariant.clear();$('search').value='apple';$('search').oninput();window.clickSprite=name=>[...document.querySelectorAll('#spriteList .sprite')].find(d=>d.querySelector('.name').textContent===name).click();clickSprite('apple_1');`);
     assert.deepEqual(await evaluate('[LivePreview.source.typeName,LivePreview.behavior.pickable.x,LivePreview.behavior.pickable.y,$("holdInfo").hidden,$("entityVariant").options.length,document.querySelector(`[data-behavior="pickable.x"]`).value,$("gameEntity").value]'),['apple',29,47,false,3,'29','apple']);
     assert.equal(await evaluate('document.querySelectorAll("#spriteList .edited").length'),0);
-    await evaluate(`$('holdInfo').click()`);assert.deepEqual(await evaluate('[LivePreview.state.mode,document.querySelector(`[data-inspector-panel="behavior"]`).hidden,LivePreview.error]'),['pony',false,'']);
+    await evaluate(`$('holdInfo').click();clickSprite('apple_2');`);assert.deepEqual(await evaluate('[LivePreview.source.typeName,LivePreview.state.mode,LivePreview.behavior.pickable.y]'),['apple-2','pony',47]);
+    await evaluate(`clickSprite('apple_1');`);assert.deepEqual(await evaluate('[LivePreview.state.mode,document.querySelector(`[data-inspector-panel="behavior"]`).hidden,LivePreview.error]'),['pony',false,'']);
     await evaluate(`{LivePreview.setState({mode:'object'});document.querySelector('[data-inspector="geometry"]').click();const input=document.querySelector('[data-behavior="pickable.x"]');input.value=33;input.dispatchEvent(new Event('change'));}`);
     assert.ok(await evaluate('$("code").textContent.includes("mixPickable(33, 47")'));
     await evaluate(`$('entityVariant').value='appleGreen';$('entityVariant').dispatchEvent(new Event('change'));`);assert.deepEqual(await evaluate('[LivePreview.source.typeName,projectData().palette,LivePreview.behavior.pickable.x]'),['apple-green',1,29]);
@@ -163,6 +166,7 @@ async function main(){
     assert.equal(await evaluate('renderList(),document.querySelectorAll("#spriteList .edited").length'),1);
     // A new object keeps its own draft; an unlisted apple inherits the grip shared by the family.
     await evaluate(`$('entityVariant').value='';$('entityVariant').dispatchEvent(new Event('change'));addShape();`);assert.equal(await evaluate('LivePreview.source'),null);
+    await evaluate(`$('holdInfo').click();LivePreview.setState({mode:'object'});document.querySelector('[data-inspector="geometry"]').click();`);assert.deepEqual(await evaluate('[LivePreview.behavior.pickable.x,LivePreview.behavior.pickable.y]'),[29,47]);
     await evaluate(`selectSprite(exportsMap.find(s=>s.name==='apple_green_apple'))`);assert.deepEqual(await evaluate('[LivePreview.source,LivePreview.behavior.pickable.x,LivePreview.behavior.pickable.y,boxes.length]'),[null,29,47,0]);
     await evaluate(`selectSprite(exportsMap.find(s=>s.name==='apple_1'))`);assert.deepEqual(await evaluate('[LivePreview.source,boxes.length]'),[null,1]);
     const opened=await evaluate(`(()=>{spriteDrafts.clear();lastVariant.clear();const failed=[];let held=0,count=0;for(const name of [...new Set(gameEntities.filter(e=>e.behavior?.pickable).map(e=>e.spriteName))]){selectedSprite=null;selectSprite(exportsMap.find(s=>s.name===name));count++;const e=gameEntities.find(e=>e.engineSource.typeName===LivePreview.source?.typeName);if(!e||JSON.stringify(e.behavior)!==JSON.stringify(LivePreview.behavior)||LivePreview.error)failed.push(name);else if(LivePreview.behavior.pickable)held++;}return {count,held,failed};})()`);
