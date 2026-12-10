@@ -1413,7 +1413,9 @@ renderApiList();
 // Keep the existing atlas/file readers; replace editing and exporting with the
 // engine's geometry contract. No game source files are modified by this editor.
 const EC = EditorCore;
-const draftKey = 'pony-town-sprite-collision-editor-v2';
+const uiColor=(name,alpha='')=>(window.ProjectTheme?.colors[name]||'#cbbfa7')+alpha;
+const DRAFT_KEY = 'pony-town-sprite-collision-editor-v2';
+let draftKey = null; // Известен после определения проекта: у каждой игры свои черновики.
 let editorTool = 'select', drawingRegion = null, listLimit = 100;
 let draftTimer = null, toastTimer = null, restoringEditor = false;
 let spriteDrafts = new Map(), lastSavedDraft = null;
@@ -1460,7 +1462,7 @@ function restoreState(state) {
   restoringEditor=false; scheduleDraft();
 }
 function scheduleDraft() {
-  if(restoringEditor) return;
+  if(restoringEditor||!draftKey) return;
   clearTimeout(draftTimer);
   draftTimer=setTimeout(()=> {
     try {
@@ -1657,7 +1659,7 @@ function drawGrid(w,h) {
   let sx=(mode==='pixel'?1:32)*zoom, sy=(mode==='pixel'?1:24)*zoom;
   if(mode==='pixel'&&zoom<4) {sx=8*zoom;sy=8*zoom;}
   if(sx<6||sy<6) {sx*=4;sy*=4;}
-  const [ax,ay]=worldToScreen(0,0); ctx.lineWidth=1;ctx.strokeStyle='#4c453c';ctx.beginPath();
+  const [ax,ay]=worldToScreen(0,0); ctx.lineWidth=1;ctx.strokeStyle=uiColor('mortar');ctx.beginPath();
   for(let x=((ax%sx)+sx)%sx;x<w;x+=sx){ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,h);}
   for(let y=((ay%sy)+sy)%sy;y<h;y+=sy){ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(w,Math.round(y)+.5);}
   ctx.stroke();
@@ -1684,9 +1686,9 @@ function spriteRect() {
 }
 function draw() {
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h) return;
-  ctx.clearRect(0,0,w,h);ctx.fillStyle=window.LivePreview?.available?LivePreview.background():'#1f1d1a';ctx.fillRect(0,0,w,h);drawGrid(w,h);
+  ctx.clearRect(0,0,w,h);ctx.fillStyle=window.LivePreview?.available?LivePreview.background():uiColor('ink');ctx.fillRect(0,0,w,h);drawGrid(w,h);
   const [ax,ay]=worldToScreen(0,0);
-  ctx.strokeStyle='#4c453c';ctx.lineWidth=1;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(ax,h);ctx.moveTo(0,ay);ctx.lineTo(w,ay);ctx.stroke();
+  ctx.strokeStyle=uiColor('mortar');ctx.lineWidth=1;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(ax,h);ctx.moveTo(0,ay);ctx.lineTo(w,ay);ctx.stroke();
   const c=spriteRenderCanvas(),r=spriteRect();
   const rendered=window.LivePreview?.available&&LivePreview.render(ctx);
   if(!rendered&&c&&r) {const [x,y]=worldToScreen(r.x,r.y);ctx.imageSmoothingEnabled=false;ctx.drawImage(c,x,y,r.w*zoom,r.h*zoom);ctx.strokeStyle='#ffffff14';ctx.strokeRect(x,y,r.w*zoom,r.h*zoom);}
@@ -1701,7 +1703,7 @@ function draw() {
   if(drawingRegion) drawBox(drawingRegion,true);
   drawRegionLabels();
   drawAnchor(Math.round(ax),Math.round(ay));
-  if($('showLabels').checked)drawLabel('0, 0',ax+14,ay+10,'#ffd900','12px "JetBrains Mono",Consolas,monospace');
+  if($('showLabels').checked)drawLabel('0, 0',ax+14,ay+10,uiColor('spark'),'12px "JetBrains Mono",Consolas,monospace');
   if($('showMask').checked) {
     const hit=EC.contains(EC.maskRects(boxes,$('flying').checked),mouseWorld.x,mouseWorld.y),[x,y]=worldToScreen(mouseWorld.x,mouseWorld.y);
     ctx.strokeStyle=hit?'#ff8895':'#83d9bb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.stroke();
@@ -1712,11 +1714,11 @@ function draw() {
 }
 // Искра из логотипа отмечает точку (0, 0) объекта.
 function drawAnchor(x,y) {
-  for(const [color,pad] of [['#1f1d1a',2],['#ffd900',0]]) {ctx.fillStyle=color;ctx.fillRect(x-1-pad,y-9-pad,2+pad*2,18+pad*2);ctx.fillRect(x-9-pad,y-1-pad,18+pad*2,2+pad*2);ctx.fillRect(x-3-pad,y-3-pad,6+pad*2,6+pad*2);}
+  for(const [color,pad] of [[uiColor('ink'),2],[uiColor('spark'),0]]) {ctx.fillStyle=color;ctx.fillRect(x-1-pad,y-9-pad,2+pad*2,18+pad*2);ctx.fillRect(x-9-pad,y-1-pad,18+pad*2,2+pad*2);ctx.fillRect(x-3-pad,y-3-pad,6+pad*2,6+pad*2);}
 }
 function drawLabel(text,x,y,color,font='12px "Golos Text","Segoe UI",sans-serif') {
   ctx.font=font;const w=Math.ceil(ctx.measureText(text).width)+12;x=Math.round(x);y=Math.round(y);
-  ctx.fillStyle='#1f1d1ae0';ctx.fillRect(x,y,w,20);ctx.fillStyle=color;ctx.fillText(text,x+6,y+14);
+  ctx.fillStyle=uiColor('ink','e0');ctx.fillRect(x,y,w,20);ctx.fillStyle=color;ctx.fillText(text,x+6,y+14);
 }
 // Подписи рисуются поверх всех областей и не закрывают друг друга.
 let regionLabels=[];
@@ -1740,7 +1742,7 @@ function drawBox(b,selected) {
   const r=EC.bounds(segments.filter(r=>r.w>0&&r.h>0)),[rx,ry]=worldToScreen(r.x,r.y);
   ctx.setLineDash(selected?[]:[8,6]);ctx.lineWidth=2;ctx.strokeRect(rx,ry,r.w*zoom,r.h*zoom);ctx.setLineDash([]);
   if($('showLabels').checked) regionLabels.push({text:(SHAPE_NAMES[b.type]||b.type)+(b.tall===false?' · low':''),x:rx,y:ry-24,color,selected});
-  if(selected) {const [x,y]=worldToScreen(b.x,b.y);ctx.strokeStyle=color;ctx.strokeRect(x,y,b.w*zoom,b.h*zoom);for(const [hx,hy] of [[x,y],[x+b.w*zoom,y],[x,y+b.h*zoom],[x+b.w*zoom,y+b.h*zoom]]) {ctx.fillStyle='#1f1d1a';ctx.fillRect(hx-6,hy-6,12,12);ctx.fillStyle=color;ctx.fillRect(hx-4,hy-4,8,8);}}
+  if(selected) {const [x,y]=worldToScreen(b.x,b.y);ctx.strokeStyle=color;ctx.strokeRect(x,y,b.w*zoom,b.h*zoom);for(const [hx,hy] of [[x,y],[x+b.w*zoom,y],[x,y+b.h*zoom],[x+b.w*zoom,y+b.h*zoom]]) {ctx.fillStyle=uiColor('ink');ctx.fillRect(hx-6,hy-6,12,12);ctx.fillStyle=color;ctx.fillRect(hx-4,hy-4,8,8);}}
 }
 function hitBox(wx,wy) {
   if(!$('showRegions').checked) return null;
@@ -1954,9 +1956,55 @@ function animate(now) {
   const next=Math.floor((now-animationStart)/1000*projectData().fps)%selectedSprite.animation.length;
   if(next!==animationFrame){animationFrame=next;updateSpriteInfo();draw();}requestAnimationFrame(animate);
 }
+/* ---------- Проект: оформление и черновики ---------- */
+let serverProject=null;
+const counted=(n,one,few,many)=>n+' '+({one,few}[new Intl.PluralRules('ru').select(n)]||many);
+function useDrafts(project) {
+  clearTimeout(draftTimer);
+  draftKey=!project||project.builtin?DRAFT_KEY:DRAFT_KEY+':'+project.id;
+  try{draftBeforeLoad=JSON.parse(localStorage.getItem(draftKey));}catch(e){draftBeforeLoad=null;}
+}
+async function loadServerProject() {
+  try {const response=await fetch('game-assets/project.json');if(response.ok)serverProject=await response.json();} catch(e) {/* Старый релиз без описания проекта. */}
+  useDrafts(serverProject);
+  if(window.ProjectTheme) await ProjectTheme.use(serverProject,true);
+}
+// Папка другого проекта, выбранная на странице: файлы читаются только в браузере.
+async function readFolderProject(files) {
+  const byPath=new Map(),top=(files[0]?.webkitRelativePath||'').split('/')[0];
+  for(const f of files) byPath.set((f.webkitRelativePath||f.name).split('/').slice(1).join('/'),f);
+  const json=new Map();
+  for(const name of ProjectTheme.candidates) if(/\.json$/.test(name)&&byPath.has(name)) try{json.set(name,JSON.parse((await byPath.get(name).text()).replace(/^\uFEFF/,'')));}catch(e){/* Неверный JSON не мешает загрузке. */}
+  const info=ProjectTheme.describe(name=>byPath.has(name),name=>json.get(name)||null,top);
+  if(info.logo&&!Object.keys(info.colors).length) {
+    const digest=await window.crypto?.subtle?.digest('SHA-256',await byPath.get(info.logo).arrayBuffer());
+    info.builtin=!!digest&&Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')===ProjectTheme.STOCK_LOGO;
+  }
+  for(const kind of ['logo','icon']) if(info[kind]) info[kind]=URL.createObjectURL(byPath.get(info[kind]));
+  return info;
+}
+async function openProjectFolder(fileList) {
+  const files=Array.from(fileList||[]);if(!files.length) return;
+  const info=window.ProjectTheme&&files[0].webkitRelativePath?await readFolderProject(files):null;
+  await loadProjectFiles(files);thumbnailCache.clear();autoExtents.clear();lastVariant.clear();
+  const same=!info||(info.builtin?!serverProject||serverProject.builtin:info.id===serverProject?.id);
+  if(!same) {
+    // Объекты и отрисовка сервера относятся к другой игре.
+    rememberDraft();if(draftKey)localStorage.setItem(draftKey,JSON.stringify({current:projectData(),drafts:Array.from(spriteDrafts)}));
+    useDrafts(info);spriteDrafts=new Map(draftBeforeLoad?.drafts||[]);
+    if(window.LivePreview?.available){LivePreview.clear();LivePreview.available=false;}
+    gameEntities=[];$('gameEntityPanel').hidden=true;
+    selectedSprite=null;history=[];future=[];
+  }
+  if(info) await ProjectTheme.use(info);
+  $('sourceState').textContent=`● ${info?.folder||'Папка проекта'} · ${counted(exportsMap.length,'спрайт','спрайта','спрайтов')}`;
+  if(exportsMap.length) selectSprite(exportsMap.find(s=>s.name===draftBeforeLoad?.current?.sprite?.name)||exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);
+}
 async function tryAutoLoadProject() {
-  if(location.protocol==='file:') {$('sourceState').textContent='Запустите start.bat для автозагрузки. Или выберите папку проекта вручную.';return;}
-  for(const source of [{label:'game',ts:'game-assets/sprites.ts',path:'game-assets/'},{label:'Локальные файлы praca',ts:'praca/sprites.ts',path:'praca/'}]) {
+  if(location.protocol==='file:') {useDrafts(null);$('sourceState').textContent='Запустите start.bat для автозагрузки. Или выберите папку проекта вручную.';return;}
+  await loadServerProject();
+  const local={label:'Локальные файлы praca',ts:'praca/sprites.ts',path:'praca/'};
+  for(const source of [{label:serverProject?.folder||'game',ts:'game-assets/sprites.ts',path:'game-assets/'},...(!serverProject||serverProject.builtin?[local]:[])]) {
     try {
       const responses=await Promise.all([source.ts,...['pony.png','pony2.png','pony2a.png'].map(n=>source.path+n)].map(url=>fetch(url)));
       if(responses.some(r=>!r.ok))continue;
@@ -1967,9 +2015,9 @@ async function tryAutoLoadProject() {
       [img1,img2,img2a]=images;rebuildImagePixelData();imageLoadVersion++;parseTS(text);
       if(!exportsMap.length)throw Error('Нет спрайтов');
       $('png1Status').textContent=`pony.png · ${img1.width}×${img1.height}`;$('png2Status').textContent=`pony2.png · ${img2.width}×${img2.height}`;$('png3Status').textContent=`pony2a.png · ${img2a.width}×${img2a.height}`;
-      $('sourceState').textContent=`● ${source.label} · ${exportsMap.length} спрайтов`;$('projectStatus').textContent='Атласы загружены автоматически';
+      $('sourceState').textContent=`● ${source.label} · ${counted(exportsMap.length,'спрайт','спрайта','спрайтов')}`;$('projectStatus').textContent='Атласы загружены автоматически';
       await loadGameEntities();
-      $('sourceState').textContent=`● ${source.label} · ${gameEntities.length} объектов · ${exportsMap.length} спрайта`;
+      $('sourceState').textContent=`● ${source.label} · ${gameEntities.length?counted(gameEntities.length,'объект','объекта','объектов')+' · ':''}${counted(exportsMap.length,'спрайт','спрайта','спрайтов')}`;
       if(draftBeforeLoad?.current?.sprite) {
         try {spriteDrafts=new Map(draftBeforeLoad.drafts||[]);importProject(draftBeforeLoad.current);if(selectedSprite&&!draftBeforeLoad.current.engineSource&&isUntouched(draftBeforeLoad.current,selectedSprite))selectSprite(selectedSprite);history=[];future=[];generate();}
         catch(e){toast('Черновик не восстановлен: '+e.message);selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}
@@ -2006,7 +2054,6 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('pointerup',()=>{renderLayers();scheduleDraft();});
 
 function initEditor() {
-  try{draftBeforeLoad=JSON.parse(localStorage.getItem(draftKey));}catch(e){draftBeforeLoad=null;}
   initGameFunctionUI();renderApiList();renderShapeExtra();renderLayers();renderProps();resize();generate();
   if($('autoPanel')) {
   $('autoBtn').onclick=pressAuto;$('autoRun').onclick=pressAuto;
@@ -2047,7 +2094,7 @@ function initEditor() {
   $('viewToggle').onclick=()=>$('viewToggle').setAttribute('aria-expanded',String($('viewToggle').getAttribute('aria-expanded')!=='true'));
   $('fps').oninput=()=>{animationStart=performance.now();generate();};
   // File inputs continue to work even without the local server.
-  $('projectFiles').onchange=async e=>{try{await loadProjectFiles(e.target.files);thumbnailCache.clear();$('sourceState').textContent=`● Папка проекта · ${exportsMap.length} спрайтов`;spriteDrafts.clear();if(exportsMap.length)selectSprite(exportsMap.find(s=>/bench/.test(s.name))||exportsMap[0]);}catch(error){toast(error.message);}};
+  $('projectFiles').onchange=async e=>{try{await openProjectFolder(e.target.files);}catch(error){toast(error.message);}};
   new ResizeObserver(()=>resize()).observe(canvas);
   document.addEventListener('click',e=>{const button=e.target.closest('.mobile-tabs [data-panel]');if(!button)return;document.querySelector('.app').dataset.panel=button.dataset.panel;document.querySelectorAll('.mobile-tabs button').forEach(b=>b.classList.toggle('active',b===button));requestAnimationFrame(()=>{resize();if(button.dataset.panel==='canvas')fitView();});});
   window.addEventListener('keydown',e=> {
@@ -2065,8 +2112,10 @@ function initEditor() {
     }
   });
   // Save synchronously on close: debounced changes must survive an immediate reload.
-  window.addEventListener('beforeunload',()=>{try{const current=projectData();if(current.sprite)spriteDrafts.set(draftIdentity(current),current);localStorage.setItem(draftKey,JSON.stringify({current,drafts:Array.from(spriteDrafts)}));}catch(e){}});
+  window.addEventListener('beforeunload',()=>{if(!draftKey)return;try{const current=projectData();if(current.sprite)spriteDrafts.set(draftIdentity(current),current);localStorage.setItem(draftKey,JSON.stringify({current,drafts:Array.from(spriteDrafts)}));}catch(e){}});
   document.fonts?.ready.then(()=>draw());
+  document.addEventListener('projecttheme',()=>draw());
+  if(window.ProjectTheme&&$('themeChoice')) {$('themeChoice').value=ProjectTheme.choice();$('themeChoice').onchange=()=>ProjectTheme.choose($('themeChoice').value);}
   tryAutoLoadProject();
   if(window.LivePreview?.available)LivePreview.init();
   document.querySelectorAll('[data-inspector]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-inspector-panel]').forEach(panel=>panel.hidden=panel.dataset.inspectorPanel!==button.dataset.inspector);document.querySelectorAll('[data-inspector]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-selected',String(b===button));});document.querySelector('.right').scrollTop=0;});

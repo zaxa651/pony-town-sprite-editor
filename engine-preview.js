@@ -4,7 +4,13 @@
 (function(global){
   'use strict';
   const G=global.BatsGame;
-  if(!G){global.LivePreview={available:false};return;}
+  const ui=(name,alpha='')=>(global.ProjectTheme?.colors[name]||'#1f1d1a')+alpha;
+  // Another game can compile and still lack what the preview calls.
+  const compatible=G&&['drawPony','drawBat','withBatHeldItem','getBatHeldItemAnchor','getPonyHeadPosition','createHeadTransform','createDefaultPony','toPalette','syncLockedPonyInfo','getBobFrame','defaultPonyState','defaultDrawPonyOptions'].every(name=>typeof G[name]==='function')
+    &&['setPaletteManager','toggleWalls','mixDraw','mixBobbing','mixLight','mixLightSprite','mixAnimation'].every(name=>typeof G.mixins?.[name]==='function')
+    &&typeof G.entities?.createBaseEntity==='function'&&G.entities.editorRegistry?.length>0&&G.sprites?.defaultPalette&&G.mockPaletteManager&&G.interfaces?.defaultDrawOptions&&G.constants
+    &&['stand','trot','fly'].every(name=>G.ponyAnimations?.[name]);
+  if(!compatible){global.LivePreview={available:false};return;}
   const sourceRefs=new WeakMap(),paletteRefs=new WeakMap(),aliases=new Map(),records=[];
   const flags={Movable:1,Decal:2,Critter:4,Usable:8,Debug:16,StaticY:32,CanCollide:64,CanCollideWith:128,Interactive:256,Light:512,OnOff:1024,Bobbing:2048,IgnoreTool:4096,WalkablePlatform:8192};
   function discover(value,path,seen=new Set(),depth=0){
@@ -215,10 +221,10 @@
   function dimensions(){return {w:canvas.clientWidth,h:canvas.clientHeight};}
   function drawFloor(batch,w,h){
     const a=screenToWorld(0,0),b=screenToWorld(w,h),cx=batch.ctx;
-    cx.fillStyle=state.water?'#284651':'#24211c';cx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+    cx.fillStyle=state.water?'#284651':ui('floor');cx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
     const name={grass:'grassTiles',stone:'stoneTiles',snow:'snowTiles',water:'waterTiles1'}[state.floor],tiles=G.sprites[name];
     if(tiles){const index=Math.min(tiles.sprites.length-1,63),sp=tiles.sprites[index],p={colors:tiles.palettes[state.season===2&&tiles.palettes.length>1?1:0]};for(let y=Math.floor(a[1]/24)*24;y<b[1];y+=24)for(let x=Math.floor(a[0]/32)*32;x<b[0];x+=32)batch.drawSprite(sp,0xffffffff,p,x,y);}
-    else if($('gridMode').value!=='none'){cx.strokeStyle='#665e52';cx.lineWidth=1/Math.max(1,zoom);cx.beginPath();for(let x=Math.floor(a[0]/32)*32;x<b[0];x+=32){cx.moveTo(x,a[1]);cx.lineTo(x,b[1]);}for(let y=Math.floor(a[1]/24)*24;y<b[1];y+=24){cx.moveTo(a[0],y);cx.lineTo(b[0],y);}cx.stroke();}
+    else if($('gridMode').value!=='none'){cx.strokeStyle=ui('ridge');cx.lineWidth=1/Math.max(1,zoom);cx.beginPath();for(let x=Math.floor(a[0]/32)*32;x<b[0];x+=32){cx.moveTo(x,a[1]);cx.lineTo(x,b[1]);}for(let y=Math.floor(a[1]/24)*24;y<b[1];y+=24){cx.moveTo(a[0],y);cx.lineTo(b[0],y);}cx.stroke();}
   }
   function render(context){
     const data=currentData();if(!data?.sprite)return false;const e=entityFor(data);if(!e)return false;
@@ -251,8 +257,8 @@
         context.save();const [,baseY]=worldToScreen(0,0);context.globalAlpha=.18;context.translate(0,baseY*2);context.scale(1,-1);context.drawImage(reflection,0,0,w,h);context.restore();
       }
       if(state.showBounds){context.save();const r=e.bounds;if(r){const [x,y]=worldToScreen(r.x,r.y);context.strokeStyle='#a9bfd5';context.setLineDash([4,4]);context.strokeRect(x,y,r.w*zoom,r.h*zoom);}for(const l of lightBatch.lights){const m=l.matrix.map(v=>v/resolution);context.save();context.transform(...m);context.strokeStyle='#ffd56e';context.lineWidth=1/zoom;context.strokeRect(l.x,l.y,l.w,l.h);context.restore();}context.restore();}
-      if(held&&state.showGrip){let grip;if(state.mode==='bat')grip=G.getBatHeldItemAnchor(sceneTime);else{const head=G.getPonyHeadPosition(ps,0,0),m=G.createHeadTransform(undefined,head.x,head.y,ps),px=e.pickableX||0,py=e.pickableY||0;grip={x:m[0]*px+m[2]*py+m[4],y:m[1]*px+m[3]*py+m[5]};}const [x,y]=worldToScreen(grip.x*(state.facingRight?-1:1),grip.y);context.save();context.strokeStyle='#ffd900';context.beginPath();context.moveTo(x-6,y);context.lineTo(x+6,y);context.moveTo(x,y-6);context.lineTo(x,y+6);context.stroke();context.restore();}
-      if(state.showMinimap&&e.minimap){const m=e.minimap,r=m.rect;context.save();context.fillStyle='#1f1d1ae8';context.fillRect(16,h-104,116,88);context.fillStyle=colorCss(m.color);context.fillRect(74+r.x*12,h-60+r.y*12,Math.max(2,r.w*12),Math.max(2,r.h*12));context.fillStyle='#ede4d2';context.font='12px "Golos Text","Segoe UI",sans-serif';context.fillText('Мини-карта',24,h-86);context.restore();}
+      if(held&&state.showGrip){let grip;if(state.mode==='bat')grip=G.getBatHeldItemAnchor(sceneTime);else{const head=G.getPonyHeadPosition(ps,0,0),m=G.createHeadTransform(undefined,head.x,head.y,ps),px=e.pickableX||0,py=e.pickableY||0;grip={x:m[0]*px+m[2]*py+m[4],y:m[1]*px+m[3]*py+m[5]};}const [x,y]=worldToScreen(grip.x*(state.facingRight?-1:1),grip.y);context.save();context.strokeStyle=ui('spark');context.beginPath();context.moveTo(x-6,y);context.lineTo(x+6,y);context.moveTo(x,y-6);context.lineTo(x,y+6);context.stroke();context.restore();}
+      if(state.showMinimap&&e.minimap){const m=e.minimap,r=m.rect;context.save();context.fillStyle=ui('ink','e8');context.fillRect(16,h-104,116,88);context.fillStyle=colorCss(m.color);context.fillRect(74+r.x*12,h-60+r.y*12,Math.max(2,r.w*12),Math.max(2,r.h*12));context.fillStyle=ui('text');context.font='12px "Golos Text","Segoe UI",sans-serif';context.fillText('Мини-карта',24,h-86);context.restore();}
       render.lastStats={...batch.stats,lights:lightBatch.stats.lights,glows:glowBatch.stats.sprites,features:features(e),error:runtimeError};
       if($('runtimeStatus'))$('runtimeStatus').textContent=runtimeError?'Ошибка параметров: '+runtimeError:state.mode==='walk'?(player.blocked?'Движение заблокировано':'WASD / стрелки — движение'):`Игровой renderer · ${batch.stats.sprites} спрайтов · ${lightBatch.stats.lights} источников света`;
       return true;
@@ -326,5 +332,5 @@
     document.addEventListener('keydown',e=>{if(state.mode!=='walk'||e.target.closest('input,textarea,select,[contenteditable=true]'))return;const key=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){keys.add(key);e.preventDefault();e.stopImmediatePropagation();}},true);
     document.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>keys.clear());raf=requestAnimationFrame(tick);
   }
-  global.LivePreview={available:true,catalog,snapshot,spriteInfo,expression,recordFor,primarySetup,create,features,CanvasBatch,render,bounds,getProject,setProject,clear,setSource,setState,syncControls,invalidate,init,exportCode,background:()=>{const n=Number(state.night);return `rgb(${31-n*16},${29-n*16},${26-n*15})`;},get state(){return state;},get behavior(){return behavior;},get entity(){return entity;},get player(){return player;},get error(){return runtimeError;},get time(){return sceneTime;},get source(){return source;}};
+  global.LivePreview={available:true,catalog,snapshot,spriteInfo,expression,recordFor,primarySetup,create,features,CanvasBatch,render,bounds,getProject,setProject,clear,setSource,setState,syncControls,invalidate,init,exportCode,background:()=>{const k=1-.53*Number(state.night),ink=ui('ink');return `rgb(${[1,3,5].map(i=>Math.round(parseInt(ink.slice(i,i+2),16)*k)).join()})`;},get state(){return state;},get behavior(){return behavior;},get entity(){return entity;},get player(){return player;},get error(){return runtimeError;},get time(){return sceneTime;},get source(){return source;}};
 })(window);

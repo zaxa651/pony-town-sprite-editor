@@ -12,7 +12,10 @@ import sys
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-GAME = ROOT.parent / 'game'
+GAME = (ROOT / (os.environ.get('GAME_PROJECT_PATH') or '../game')).resolve()
+if GAME != (ROOT.parent / 'game').resolve():
+    # Keep the saved renderer when a release is built for another game.
+    os.environ['ENGINE_OUTPUT'] = str(ROOT / 'generated/projects/release.js')
 
 
 def find_node():
@@ -35,7 +38,7 @@ def create_release(version=None, destination=None):
     version = version or datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
         raise ValueError('Version must contain 1-64 letters, digits, dots, dashes or underscores.')
-    if not (GAME / 'node_modules/esbuild/lib/main.js').is_file():
+    if not any((folder / 'node_modules/esbuild/lib/main.js').is_file() for folder in (GAME, ROOT.parent / 'game')):
         raise RuntimeError('The game dependencies are missing. Install the game dependencies before building a release.')
     node = find_node()
     destination = Path(destination or ROOT / 'dist').resolve()

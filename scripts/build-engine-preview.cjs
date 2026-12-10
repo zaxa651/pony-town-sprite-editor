@@ -2,9 +2,14 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const game=path.resolve(root,process.env.GAME_PROJECT_PATH||'../game');
-const esbuild=require(path.join(game,'node_modules/esbuild'));
-const ts=require(path.join(game,'node_modules/typescript'));
+const defaultGame=path.resolve(root,'../game');
+const game=path.resolve(root,process.env.GAME_PROJECT_PATH||defaultGame);
+// Another game may be opened without its own node_modules.
+const modules=[game,defaultGame].map(folder=>path.join(folder,'node_modules')).filter(folder=>fs.existsSync(folder));
+const load=name=>require(path.join(modules.find(folder=>fs.existsSync(path.join(folder,name)))||path.join(game,'node_modules'),name));
+const esbuild=load('esbuild');
+const ts=load('typescript');
+const source=require('./pack-site.cjs').sourceRoot(game);
 
 function instrument(source,file) {
   const ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true);
@@ -30,20 +35,21 @@ function instrument(source,file) {
 
 async function build(){
   const result=await esbuild.build({
-    entryPoints:[path.join(root,'engine-entry.ts')],bundle:true,write:false,format:'iife',globalName:'BatsGame',platform:'browser',target:'es2020',
+    entryPoints:[path.join(root,'engine-entry.ts')],nodePaths:modules,bundle:true,write:false,format:'iife',globalName:'BatsGame',platform:'browser',target:'es2020',
     // Use the same compiler semantics in the source checkout and Linux builder.
     tsconfigRaw:{compilerOptions:{target:'ES2022',experimentalDecorators:true,useDefineForClassFields:true}},
     define:{DEVELOPMENT:'false',SERVER:'false',TESTS:'false',BETA:'false',TOOL:'true',TOOLS:'false',TIMING:'false',global:'globalThis','process.env.NODE_ENV':'"production"'},
     loader:{'.glsl':'text','.png':'dataurl'},logLevel:'warning',
     plugins:[{name:'editor-game-source',setup(build){
-      build.onResolve({filter:/^\.\.\/game\//},args=>({path:path.join(game,args.path.slice('../game/'.length)+'.ts')}));
-      build.onResolve({filter:/^@[\w-]+\/game-core\//},args=>({path:path.join(game,'packages/game-core/src',args.path.replace(/^@[\w-]+\/game-core\//,'')+'.ts')}));
+      build.onResolve({filter:/^\.\.\/game\//},args=>({path:path.join(source,args.path.slice('../game/packages/game-core/src/'.length)+'.ts')}));
+      build.onResolve({filter:/^@[\w-]+\/game-core\//},args=>({path:path.join(source,args.path.replace(/^@[\w-]+\/game-core\//,'')+'.ts')}));
       build.onLoad({filter:/[\\/]common[\\/](entities|mixins)\.ts$/},args=>({contents:instrument(fs.readFileSync(args.path,'utf8'),args.path),loader:'ts'}));
       build.onLoad({filter:/[\\/]generated[\\/]sprites\.ts$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace(/import\s+\{[^;]+\}\s+from\s+['"][^'"]*(?:interfaces|headToys)['"];?/g,m=>m.replace(/^import /,'import type ')).replace(/import \{ parseSpriteColor \} from [^;]+;/,`function parseSpriteColor(str: string) { return str === '0' ? 0 : (str.length === 6 ? (((parseInt(str, 16) << 8) | 0xff) >>> 0) : (parseInt(str, 16) >>> 0)); }`),loader:'ts'}));
     }}]
   });
-  fs.mkdirSync(path.join(root,'generated'),{recursive:true});
-  fs.writeFileSync(path.join(root,'generated/game-engine.js'),result.outputFiles[0].contents);
+  const output=process.env.ENGINE_OUTPUT||path.join(root,'generated/game-engine.js');
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.writeFileSync(output,result.outputFiles[0].contents);
   console.log('Bundled game renderers:',result.outputFiles[0].contents.length,'bytes');
 }
 if(require.main===module)build().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -10,7 +10,7 @@
   --ink:#1f1d1a; --well:#151310; --panel:#2b2823; --raised:#3a352e;
   --mortar:#4c453c; --ridge:#665e52; --stone:#8e8b7c; --lime:#cbbfa7;
   --text:#ede4d2; --muted:#b0a692;
-  --apple:#aad631; --apple-dark:#688d03; --sheen:#edf857;
+  --apple:#aad631; --apple-dark:#688d03; --apple-hover:#bbe545; --sheen:#edf857;
   --ivy:#667858; --ivy-dark:#2d382c; --spark:#ffd900;
   --danger:#d9604f; --danger-dark:#6e2c24;
   --display:Handjet,"Golos Text","Segoe UI",sans-serif;
@@ -51,7 +51,7 @@ button:hover{background:var(--mortar);border-color:var(--ridge)}
 button:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 2px 0 var(--ridge)}
 button:disabled{opacity:.45;cursor:default}
 button.primary{background:var(--apple);border-color:var(--well);color:var(--ink);box-shadow:inset 0 2px 0 var(--sheen),inset 0 -3px 0 var(--apple-dark)}
-button.primary:hover{background:#bbe545}
+button.primary:hover{background:var(--apple-hover)}
 button.primary:active{box-shadow:inset 0 2px 0 var(--sheen)}
 button.danger{background:var(--danger-dark);border-color:var(--well);box-shadow:inset 0 2px 0 var(--danger),inset 0 -3px 0 var(--ink)}
 button.danger:hover{background:#8a382e}
@@ -127,7 +127,12 @@ label.prefix>input::-webkit-inner-spin-button{appearance:none}
 .left{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:2px solid var(--ink)}
 .logo{position:relative;flex:none;height:108px;display:grid;place-items:center;background:var(--ink);line-height:0;margin-bottom:16px}
 .logo img{image-rendering:pixelated}
-.logo-text{padding:0 14px;text-align:center;font:600 30px/1 Handjet,sans-serif;color:var(--sand,#cbbfa7)}
+.logo-text{max-width:100%;padding:0 14px;font:600 40px/1 var(--display);color:var(--apple);text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.brand img{object-fit:contain}
+/* Проект с гладким логотипом: скругления вместо пиксельных сколов. */
+[data-style=smooth] :is(button,input,select,.chip,.sprite,.layer,.function-item,.search-field,.prefix,pre,kbd,.toast,.warnings,dialog){border-radius:7px;corner-shape:round}
+[data-style=smooth] :is(.logo img,.brand img){image-rendering:auto}
+[data-style=smooth] :is(.logo,.inspector-tabs button.active)::after{display:none}
 .logo::after,.inspector-tabs button.active::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;-webkit-mask:var(--ragged) 0 0/128px 12px repeat-x;mask:var(--ragged) 0 0/128px 12px repeat-x;pointer-events:none}
 .logo::after{background:var(--ink)}
 #gameEntityPanel,.sprites-head,.left>.search-field{margin:0 var(--pad)}
