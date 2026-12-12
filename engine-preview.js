@@ -6,7 +6,7 @@
   const G=global.BatsGame;
   const ui=(name,alpha='')=>(global.ProjectTheme?.colors[name]||'#1f1d1a')+alpha;
   // Another game can compile and still lack what the preview calls.
-  const compatible=G&&['drawPony','drawBat','withBatHeldItem','getBatHeldItemAnchor','getPonyHeadPosition','createHeadTransform','createDefaultPony','toPalette','syncLockedPonyInfo','getBobFrame','defaultPonyState','defaultDrawPonyOptions'].every(name=>typeof G[name]==='function')
+  const compatible=G&&['drawPony','getPonyHeadPosition','createHeadTransform','createDefaultPony','toPalette','syncLockedPonyInfo','getBobFrame','defaultPonyState','defaultDrawPonyOptions'].every(name=>typeof G[name]==='function')
     &&['setPaletteManager','toggleWalls','mixDraw','mixBobbing','mixLight','mixLightSprite','mixAnimation'].every(name=>typeof G.mixins?.[name]==='function')
     &&typeof G.entities?.createBaseEntity==='function'&&G.entities.editorRegistry?.length>0&&G.sprites?.defaultPalette&&G.mockPaletteManager&&G.interfaces?.defaultDrawOptions&&G.constants
     &&['stand','trot','fly'].every(name=>G.ponyAnimations?.[name]);
@@ -223,8 +223,29 @@
     const a=screenToWorld(0,0),b=screenToWorld(w,h),cx=batch.ctx;
     cx.fillStyle=state.water?'#284651':ui('floor');cx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
     const name={grass:'grassTiles',stone:'stoneTiles',snow:'snowTiles',water:'waterTiles1'}[state.floor],tiles=G.sprites[name];
-    if(tiles){const index=Math.min(tiles.sprites.length-1,63),sp=tiles.sprites[index],p={colors:tiles.palettes[state.season===2&&tiles.palettes.length>1?1:0]};for(let y=Math.floor(a[1]/24)*24;y<b[1];y+=24)for(let x=Math.floor(a[0]/32)*32;x<b[0];x+=32)batch.drawSprite(sp,0xffffffff,p,x,y);}
+    // Tiles 0-3 are the solid variants; the rest are edges and bare ground.
+    if(tiles){const p={colors:tiles.palettes[state.season===2&&tiles.palettes.length>1?1:0]};for(let y=Math.floor(a[1]/24)*24;y<b[1];y+=24)for(let x=Math.floor(a[0]/32)*32;x<b[0];x+=32)batch.drawSprite(tiles.sprites[(x/32*5+y/24*3+(x/32*(y/24)))&3]||tiles.sprites[0],0xffffffff,p,x,y);}
     else if($('gridMode').value!=='none'){cx.strokeStyle=ui('ridge');cx.lineWidth=1/Math.max(1,zoom);cx.beginPath();for(let x=Math.floor(a[0]/32)*32;x<b[0];x+=32){cx.moveTo(x,a[1]);cx.lineTo(x,b[1]);}for(let y=Math.floor(a[1]/24)*24;y<b[1];y+=24){cx.moveTo(a[0],y);cx.lineTo(b[0],y);}cx.stroke();}
+  }
+  // Walls, whole trees, signs: objects without a sprite of their own, drawn by the game for the library.
+  function thumbnail(saved){
+    const r=recordFor(saved?.engineSource);if(!r)return null;
+    try{
+      const e=create(r._factory),method=['draw','drawLightSprite','drawLight'].find(name=>e[name]);if(!method)return null;
+      // Ghosts and splashes start empty: look ahead, then in the second animation state, for a visible frame.
+      for(let step=0;step<(e.update?80:1);step++){
+        const c=document.createElement('canvas');c.width=c.height=640;const cx=c.getContext('2d',{willReadFrequently:true});cx.translate(320,480);
+        e.x=e.y=e.z=0;e.lightOn=e.lightSpriteOn=true;if(step>=40)e.state=1<<4;e.update?.(step?.1:0,step*100);
+        e[method](new CanvasBatch(cx,method==='draw'?'palette':method==='drawLight'?'light':'normal'),{...G.interfaces.defaultDrawOptions,gameTime:step*100,season:1,shadowColor:0x0000004d,lightColor:0xffffffff});
+        const image=trimmed(c);if(image)return image;
+      }
+      return null;
+    }catch(error){return null;}
+  }
+  function trimmed(c){
+    const {width:w,height:h}=c,d=c.getContext('2d').getImageData(0,0,w,h).data;let l=w,t=h,r=-1,b=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;b=y;}
+    if(r<0)return null;const out=document.createElement('canvas');out.width=r-l+1;out.height=b-t+1;out.getContext('2d').drawImage(c,-l,-t);return out;
   }
   function render(context){
     const data=currentData();if(!data?.sprite)return false;const e=entityFor(data);if(!e)return false;
@@ -269,8 +290,10 @@
     if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);const n=Math.hypot(dx,dy)||1,steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
   }
   function tick(now){raf=0;if(!ready)return;const delta=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;if(state.playing)sceneTime+=delta;update(state.playing?delta:0);if($('previewTimeLabel'))$('previewTimeLabel').textContent=sceneTime.toFixed(2)+' s';if(canvas.clientWidth&&canvas.clientHeight)draw();raf=requestAnimationFrame(tick);}
-  function setState(patch,persist=true){Object.assign(state,patch);if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
-  function setProject(data){source=data.engineSource||null;behavior=data.behavior||{};state={...defaults,...data.preview};if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}sceneTime=Number(state.time)||0;invalidate();syncControls();}
+  // Not every game has bats.
+  function dropBat(){if(!G.drawBat&&state.mode==='bat')state.mode='object';}
+  function setState(patch,persist=true){Object.assign(state,patch);dropBat();if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
+  function setProject(data){source=data.engineSource||null;behavior=data.behavior||{};state={...defaults,...data.preview};dropBat();if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}sceneTime=Number(state.time)||0;invalidate();syncControls();}
   function getProject(){return {engineSource:source,behavior,preview:{...state,time:Math.round(sceneTime*1000)/1000}};}
   function clear(){source=null;behavior={};invalidate();syncControls();}
   function setSource(record){source=record.engineSource;behavior=JSON.parse(JSON.stringify(record.behavior||{}));invalidate();}
@@ -322,7 +345,7 @@
     document.querySelectorAll('[data-behavior]').forEach(input=>{const path=input.dataset.behavior;let value=path.split('.').reduce((a,k)=>a?.[k],b);if(value===undefined&&path==='light.enabled')value=!!e?.drawLight;if(value===undefined&&path==='autoLight')value=!!(e?.flags&flags.OnOff);if(value===undefined&&path==='order')value=e?.order??0;if(input.type==='checkbox')input.checked=!!value;else if(input.type==='color')input.value='#'+((Number(value)||0xffffff00)>>>8).toString(16).padStart(6,'0');else input.value=value??'';});
     if($('entityFeatures'))$('entityFeatures').textContent=rec?rec.features.map(f=>({draw:'спрайт',animation:'анимация',light:'свет',glow:'свечение',hold:'можно взять',bobbing:'покачивание',platform:'платформа',cover:'затенение'}[f]||f)).join(' · '):'Предпросмотр с игровыми mixins';
   }
-  function init(){ready=true;lastFrame=performance.now();syncControls();
+  function init(){ready=true;if(!G.drawBat){document.querySelector('#previewMode option[value=bat]')?.remove();for(const input of document.querySelectorAll('[data-behavior^="pickable.batGrip"]'))input.closest('label').hidden=true;}lastFrame=performance.now();syncControls();
     document.querySelectorAll('[data-preview]').forEach(input=>{input.addEventListener('input',()=>{const value=input.type==='checkbox'?input.checked:input.type==='number'||input.type==='range'?Number(input.value):input.value;setState({[input.dataset.preview]:value,...(input.dataset.preview==='time'?{playing:false}:{})});if(input.dataset.preview==='mode')fitView();});});
     document.querySelectorAll('[data-behavior]').forEach(input=>{input.addEventListener('change',()=>{const path=input.dataset.behavior;let value=input.type==='checkbox'?input.checked:input.type==='color'?((parseInt(input.value.slice(1),16)*256+255)>>>0):input.value===''?0:Number(input.value);mutateBehavior(path,value);});});
     $('previewReset')?.addEventListener('click',()=>{setState({time:0});player.x=-52;player.y=24;fitView();});
@@ -332,5 +355,5 @@
     document.addEventListener('keydown',e=>{if(state.mode!=='walk'||e.target.closest('input,textarea,select,[contenteditable=true]'))return;const key=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){keys.add(key);e.preventDefault();e.stopImmediatePropagation();}},true);
     document.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>keys.clear());raf=requestAnimationFrame(tick);
   }
-  global.LivePreview={available:true,catalog,snapshot,spriteInfo,expression,recordFor,primarySetup,create,features,CanvasBatch,render,bounds,getProject,setProject,clear,setSource,setState,syncControls,invalidate,init,exportCode,background:()=>{const k=1-.53*Number(state.night),ink=ui('ink');return `rgb(${[1,3,5].map(i=>Math.round(parseInt(ink.slice(i,i+2),16)*k)).join()})`;},get state(){return state;},get behavior(){return behavior;},get entity(){return entity;},get player(){return player;},get error(){return runtimeError;},get time(){return sceneTime;},get source(){return source;}};
+  global.LivePreview={available:true,thumbnail,catalog,snapshot,spriteInfo,expression,recordFor,primarySetup,create,features,CanvasBatch,render,bounds,getProject,setProject,clear,setSource,setState,syncControls,invalidate,init,exportCode,background:()=>{const k=1-.53*Number(state.night),ink=ui('ink');return `rgb(${[1,3,5].map(i=>Math.round(parseInt(ink.slice(i,i+2),16)*k)).join()})`;},get state(){return state;},get behavior(){return behavior;},get entity(){return entity;},get player(){return player;},get error(){return runtimeError;},get time(){return sceneTime;},get source(){return source;}};
 })(window);

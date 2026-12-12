@@ -41,7 +41,12 @@ async function build(){
     define:{DEVELOPMENT:'false',SERVER:'false',TESTS:'false',BETA:'false',TOOL:'true',TOOLS:'false',TIMING:'false',global:'globalThis','process.env.NODE_ENV':'"production"'},
     loader:{'.glsl':'text','.png':'dataurl'},logLevel:'warning',
     plugins:[{name:'editor-game-source',setup(build){
-      build.onResolve({filter:/^\.\.\/game\//},args=>({path:path.join(source,args.path.slice('../game/packages/game-core/src/'.length)+'.ts')}));
+      build.onResolve({filter:/^\.\.\/game\//},args=>{
+        const file=path.join(source,args.path.slice('../game/packages/game-core/src/'.length)+'.ts');
+        // Not every game has bats: the others are previewed without them.
+        return file.endsWith('batDraw.ts')&&!fs.existsSync(file)?{path:'no-bats',namespace:'editor-stub'}:{path:file};
+      });
+      build.onLoad({filter:/./,namespace:'editor-stub'},()=>({contents:'export const drawBat=null,withBatHeldItem=null,getBatHeldItemAnchor=null;'}));
       build.onResolve({filter:/^@[\w-]+\/game-core\//},args=>({path:path.join(source,args.path.replace(/^@[\w-]+\/game-core\//,'')+'.ts')}));
       build.onLoad({filter:/[\\/]common[\\/](entities|mixins)\.ts$/},args=>({contents:instrument(fs.readFileSync(args.path,'utf8'),args.path),loader:'ts'}));
       build.onLoad({filter:/[\\/]generated[\\/]sprites\.ts$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace(/import\s+\{[^;]+\}\s+from\s+['"][^'"]*(?:interfaces|headToys)['"];?/g,m=>m.replace(/^import /,'import type ')).replace(/import \{ parseSpriteColor \} from [^;]+;/,`function parseSpriteColor(str: string) { return str === '0' ? 0 : (str.length === 6 ? (((parseInt(str, 16) << 8) | 0xff) >>> 0) : (parseInt(str, 16) >>> 0)); }`),loader:'ts'}));

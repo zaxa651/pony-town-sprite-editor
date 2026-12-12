@@ -51,7 +51,7 @@ function sourceSnapshot(game=defaultGame,editor=root){
 function readCatalog(editor=root,optional=false){
   const context=vm.createContext({console,performance,setTimeout,clearTimeout,TextEncoder,TextDecoder,
     process:{hrtime:process.hrtime,uptime:()=>0},navigator:{userAgent:''},EditorCore:require(path.join(editor,'editor-core.js'))});
-  context.self=context;
+  context.self=context;context.HTMLAnchorElement=class {};
   vm.runInContext(fs.readFileSync(engineFile(editor),'utf8'),context,{timeout:30000});
   context.window=context;context.document={createElement:()=>({getContext:()=>({})})};
   vm.runInContext(fs.readFileSync(path.join(editor,'engine-preview.js'),'utf8'),context,{timeout:30000});

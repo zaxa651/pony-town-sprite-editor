@@ -1622,6 +1622,17 @@ async function loadGameEntities() {
     };
   }catch(e){/* A static server can still use the bundled sprites. */}
 }
+// Картинка для библиотеки: составные объекты рисует игра, у анимации с пустым началом берётся самый заполненный кадр.
+function spriteThumbnail(s) {
+  if(s.kind==='runtime'&&window.LivePreview?.available) return LivePreview.thumbnail(entitiesOf(s.name)[0]);
+  const first=composeSpriteCanvas(s,0);if(!Array.isArray(s.animation)) return first;
+  const filled=c=>{if(!c) return 0;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4) if(d[i]) n++;return n;};
+  if(filled(first)) return first;
+  let best=first,most=0;for(const frame of new Set(s.animation)) {const c=composeSpriteCanvas({...s,animation:[frame]},0),n=filled(c);if(n>most) {best=c;most=n;}}
+  // Палитра эмоций пустая: в игре их красит пони, здесь они серые.
+  const wide=s.sheet===0?null:s.animation.map(i=>sprites2[i]).filter(Boolean).sort((a,b)=>b.w*b.h-a.w*a.h)[0];
+  return most||!wide?best:renderColorSprite(wide,Uint32Array.from({length:256},(_,i)=>i?[0xffffffff,0xb9c4d0ff,0x7d8896ff,0x4a515cff][(i-1)%4]:0));
+}
 function renderList() {
   const q=$('search').value.trim().toLowerCase(), host=$('spriteList');
   const matches=exportsMap.filter(s=>!q||q.split(/\s+/).every(word=>s.name.toLowerCase().includes(word)));
@@ -1635,7 +1646,7 @@ function renderList() {
     const d=document.createElement('div');d.className='sprite'+(selectedSprite?.name===s.name?' active':'')+(edited.has(s.name)?' edited':'');d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-pressed',String(selectedSprite?.name===s.name));
     const key=s.name+'|'+imageLoadVersion;
     if(!thumbnailCache.has(key)) {
-      const mini=composeSpriteCanvas(s,0); thumbnailCache.set(key,mini?mini.toDataURL():null);
+      const mini=spriteThumbnail(s); thumbnailCache.set(key,mini?mini.toDataURL():null);
       if(thumbnailCache.size>1200) thumbnailCache.delete(thumbnailCache.keys().next().value);
     }
     const img=document.createElement('img');img.className='mini';img.alt='';img.loading='lazy';
