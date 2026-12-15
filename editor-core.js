@@ -2,6 +2,7 @@
  * mixins.ts, region.ts, entities.ts. Coordinates are screen pixels; tiles are 32×24. */
 (function(root) {
   'use strict';
+  const tr=root.tr||((text,...values)=>Array.isArray(text)?String.raw({raw:text},...values):text); // Без i18n.js текст остаётся русским.
   const steps = [[], [1], [3,1], [3,2,1], [4,2,1,1], [5,3,2,1,1], [9,5,3,2,1,1], [14,9,5,3,2,1,1]];
   const shapeTypes = ['colliderRect','colliderRound','taperColliderSE','taperColliderSW','taperColliderNW','taperColliderNE','skewColliderNW','skewColliderNE','triangleColliderNW','triangleColliderNE'];
   const collisionTypes = new Set(shapeTypes);
@@ -58,14 +59,14 @@
     return {id:'fnbox_'+f.id,type,x:read(keys[0]),y:read(keys[1]),w:read(keys[2],40),h:read(keys[3],8),tall:!['false',false].includes(v.tall),exact:['true',true].includes(v.exact),stepsCount:read('stepsCount',2),interactRange:read('interactRange',3),itemType:v.type||'',sourceFunctionId:f.id};
   }
   function normalize(data) {
-    if(!data||typeof data!=='object'||!Array.isArray(data.boxes)) throw Error('Это не JSON проекта редактора.');
-    if(data.boxes.length>500 || (data.gameFunctions||[]).length>200) throw Error('Слишком много областей или функций.');
+    if(!data||typeof data!=='object'||!Array.isArray(data.boxes)) throw Error(tr('Это не JSON проекта редактора.'));
+    if(data.boxes.length>500 || (data.gameFunctions||[]).length>200) throw Error(tr('Слишком много областей или функций.'));
     const allowed=new Set([...shapeTypes,'walkable','interact','trigger','zone','cover','bounds']);
     const result=JSON.parse(JSON.stringify(data));
     result.boxes=result.boxes.map((b,i)=> {
-      if(!allowed.has(b.type)) throw Error('Неизвестная форма: '+b.type);
-      for(const k of ['x','y','w','h']) if(!Number.isFinite(Number(b[k]))||Math.abs(Number(b[k]))>8192) throw Error('Некорректный размер области.');
-      if(b.w<1||b.h<1||b.w>2048||b.h>2048) throw Error('Размер области должен быть от 1 до 2048 px.');
+      if(!allowed.has(b.type)) throw Error(tr('Неизвестная форма: ')+b.type);
+      for(const k of ['x','y','w','h']) if(!Number.isFinite(Number(b[k]))||Math.abs(Number(b[k]))>8192) throw Error(tr('Некорректный размер области.'));
+      if(b.w<1||b.h<1||b.w>2048||b.h>2048) throw Error(tr('Размер области должен быть от 1 до 2048 px.'));
       const out={...b,id:'region_'+i,x:Number(b.x),y:Number(b.y),w:Number(b.w),h:Number(b.h)};
       out.stepsCount=Math.max(0,Math.min(7,Math.round(Number(b.stepsCount??2)||0)));
       delete out.sourceFunctionId; return out;
@@ -73,17 +74,17 @@
     const linked=new Set(data.boxes.map(b=>b.sourceFunctionId).filter(Boolean));
     result.gameFunctions=[];
     for(const [i,f] of (data.gameFunctions||[]).entries()) {
-      if(!f || typeof f.name!=='string' || !/^mix[A-Za-z]+$|^(taper|skew|triangle)Collider[A-Z]+$/.test(f.name)) throw Error('Некорректная функция.');
+      if(!f || typeof f.name!=='string' || !/^mix[A-Za-z]+$|^(taper|skew|triangle)Collider[A-Z]+$/.test(f.name)) throw Error(tr('Некорректная функция.'));
       if(f.name==='mixColliders') continue; // Legacy UI emitted only an empty placeholder.
       if(linked.has(f.id)) continue;
       const b=functionBox(f);
       if(b) { result.boxes.push({...b,id:'imported_'+i}); delete result.boxes.at(-1).sourceFunctionId; }
       else result.gameFunctions.push({...f,id:'import_fn_'+i});
     }
-    for(const k of ['ox','oy','palette']) if(!Number.isFinite(Number(result[k]??0))||Math.abs(Number(result[k]??0))>8192) throw Error('Некорректный параметр '+k);
+    for(const k of ['ox','oy','palette']) if(!Number.isFinite(Number(result[k]??0))||Math.abs(Number(result[k]??0))>8192) throw Error(tr('Некорректный параметр ')+k);
     result.ox=Number(result.ox)||0; result.oy=Number(result.oy)||0; result.palette=Math.max(0,Math.floor(Number(result.palette)||0));
     result.regType=['doodad','collectable','flatCollectable','decal','decalOffset','registerMix'].includes(result.regType)?result.regType:'doodad';
-    if(result.extraCode!==undefined && (!Array.isArray(result.extraCode)||result.extraCode.length>100||result.extraCode.some(code=>typeof code!=='string'||code.length>20000))) throw Error('Некорректные дополнительные mixins.');
+    if(result.extraCode!==undefined && (!Array.isArray(result.extraCode)||result.extraCode.length>100||result.extraCode.some(code=>typeof code!=='string'||code.length>20000))) throw Error(tr('Некорректные дополнительные mixins.'));
     return result;
   }
   function colliderCode(b) {
@@ -123,12 +124,12 @@
   }
   function validate(data) {
     const warnings=[];
-    if(!data.sprite) warnings.push('Выберите спрайт для экспорта.');
-    if(!/^[A-Za-z_$][\w$]*$/.test(data.varName||'')) warnings.push('Имя переменной должно быть допустимым идентификатором TypeScript.');
+    if(!data.sprite) warnings.push(tr('Выберите спрайт для экспорта.'));
+    if(!/^[A-Za-z_$][\w$]*$/.test(data.varName||'')) warnings.push(tr('Имя переменной должно быть допустимым идентификатором TypeScript.'));
     for(const b of data.boxes) {
-      if(collisionTypes.has(b.type)&&segments(b).some(c=>c.w<=0||c.h<=0)) warnings.push(`${b.type}: размеры создают пустые или отрицательные сегменты. Увеличьте область или уменьшите stepsCount.`);
+      if(collisionTypes.has(b.type)&&segments(b).some(c=>c.w<=0||c.h<=0)) warnings.push(tr`${b.type}: размеры создают пустые или отрицательные сегменты. Увеличьте область или уменьшите stepsCount.`);
     }
-    for(const type of ['walkable','interact','trigger','zone','cover','bounds']) if(data.boxes.filter(b=>b.type===type).length>1) warnings.push(`${type}: движок использует последнюю область этого типа.`);
+    for(const type of ['walkable','interact','trigger','zone','cover','bounds']) if(data.boxes.filter(b=>b.type===type).length>1) warnings.push(tr`${type}: движок использует последнюю область этого типа.`);
     return [...new Set(warnings)];
   }
   /* ---------- Автоколлизия ----------

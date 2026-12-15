@@ -17,7 +17,7 @@ COPY --from=game /package.json /favicons/manifest.jso[n] /favicons/*.pn[g] ./pro
 RUN cp project/*.json ./; cp project/images/logo*.png assets/images/ 2>/dev/null; mkdir -p favicons && cp project/favicons/* favicons/ && rm favicons/package.json && rm -r project
 
 WORKDIR /workspace/editor
-COPY engine-entry.ts editor-core.js engine-preview.js project-theme.js editor.js editor.css index.html ./
+COPY engine-entry.ts i18n.js editor-core.js engine-preview.js project-theme.js editor.js editor.css index.html ./
 COPY ui ./ui
 COPY scripts/build-engine-preview.cjs scripts/pack-site.cjs ./scripts/
 RUN node scripts/build-engine-preview.cjs && node scripts/pack-site.cjs --output /out/site

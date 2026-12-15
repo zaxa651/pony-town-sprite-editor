@@ -90,7 +90,7 @@
     const find=(own,list)=>isImage(own)&&has(own)?own:list.find(has)||null;
     let title=text(theme.title);
     for(const [file,key] of TITLES) {if(title) break;if(has(file)) title=text(json(file)?.[key]);}
-    title=title||text(folder)||'Проект';
+    title=title||text(folder)||(root.tr?root.tr('Проект'):'Проект');
     return {id:slug(title),title,folder:text(folder)||title,logo:find(theme.logo,LOGOS),icon:find(theme.icon,ICONS),colors:theme.colors&&typeof theme.colors==='object'?theme.colors:{}};
   }
   const candidates=[...new Set([THEME_FILE,...TITLES.map(t=>t[0]),...LOGOS,...ICONS])];
@@ -120,7 +120,7 @@
     if(!theme) {logo.innerHTML=original.logo;return;}
     const name=()=>{const span=document.createElement('span');span.className='logo-text';span.textContent=title;logo.replaceChildren(span);};
     if(!theme.logo) {name();return;}
-    const image=new Image();image.alt=title+': редактор объектов и коллизий';image.onerror=name;
+    const image=new Image();image.alt=root.tr`${title}: редактор объектов и коллизий`;image.onerror=name;
     image.onload=()=>{
       const w=image.naturalWidth||300,h=image.naturalHeight||90,fit=Math.min(328/w,94/h),scale=theme.pixel&&fit>=1?Math.floor(fit):Math.min(fit,fit>=1?1.5:fit);
       image.width=Math.max(1,Math.round(w*scale));image.height=Math.max(1,Math.round(h*scale));

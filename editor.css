@@ -331,7 +331,7 @@ kbd{display:inline-block;min-width:30px;padding:4px 8px;border:2px solid var(--m
   .object-title strong{font-size:26px}
   .top-actions{gap:6px}
   .top-actions button,#saveBtn{width:44px;min-width:44px;min-height:44px;padding:0 0 2px}
-  .top-actions button span{display:none}
+  .top-actions button span,#langBtn{display:none}
   #importBtn .icon,#saveBtn .icon{display:block}
   .search-field{height:44px}
   .search-field input,.left select,.right input:not([type=number]),.right select{font-size:16px}

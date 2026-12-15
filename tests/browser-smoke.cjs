@@ -25,7 +25,7 @@ async function main(){
     const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
     await call('Runtime.enable');await call('Page.enable');
     await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-    await call('Page.navigate',{url:base+'/'});
+    await call('Page.navigate',{url:base+'/?lang=ru'});
     for(let i=0;i<100;i++){if(await evaluate('typeof selectedSprite!=="undefined" && !!selectedSprite'))break;await sleep(100);}
     const state=await evaluate('({sprite:selectedSprite?.name,count:exportsMap.length,palettes:palettes.length,source:$("sourceState").textContent,api:$("apiList").children.length})');
     assert.ok(state.count>400,JSON.stringify(state));assert.ok(state.sprite);assert.ok(state.api>0);assert.equal(errors.length,0,errors.join('\n'));

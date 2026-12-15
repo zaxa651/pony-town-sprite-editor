@@ -6,6 +6,7 @@
 !docker/package-lock.json
 !docker/nginx.conf
 !engine-entry.ts
+!i18n.js
 !editor-core.js
 !engine-preview.js
 !project-theme.js

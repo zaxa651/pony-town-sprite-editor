@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
 const theme=require('../project-theme.js');
 const defaultGame=path.resolve(root,process.env.GAME_PROJECT_PATH||'../game');
 const engineFile=editor=>process.env.ENGINE_OUTPUT||path.join(editor,'generated/game-engine.js');
-const publicFiles=['index.html','editor.js','editor.css','editor-core.js','engine-preview.js','project-theme.js','generated/game-engine.js',
+const publicFiles=['index.html','editor.js','editor.css','i18n.js','editor-core.js','engine-preview.js','project-theme.js','generated/game-engine.js',
   'ui/icon.svg',
   'ui/icons.css',
   'ui/fonts/OFL-GolosText.txt',

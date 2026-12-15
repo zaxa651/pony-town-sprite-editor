@@ -7,9 +7,9 @@
 <link rel="icon" type="image/svg+xml" href="ui/icon.svg">
 <title>Pony Town Sprite Editor</title>
 <link rel="preload" href="ui/fonts/handjet-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="ui/icons.css?v=4">
-<link rel="stylesheet" href="editor.css?v=4">
-<script src="project-theme.js?v=4"></script>
+<link rel="stylesheet" href="ui/icons.css?v=5">
+<link rel="stylesheet" href="editor.css?v=5">
+<script src="project-theme.js?v=5"></script>
 </head>
 
 <body>
@@ -18,6 +18,7 @@
   <div class="object-title"><strong id="spriteTitle">Редактор коллизий</strong><small id="spriteMeta">Выберите объект в библиотеке слева</small></div>
   <div class="top-actions">
     <span id="saveState" class="save-state">Автосохранение включено</span>
+    <button class="square" id="langBtn" title="Русский / English" aria-label="Русский / English">EN</button>
     <button class="square" id="undoBtn" title="Отменить · Ctrl+Z" aria-label="Отменить"><i class="icon i-undo" aria-hidden="true"></i></button>
     <button class="square" id="redoBtn" title="Повторить · Ctrl+Y" aria-label="Повторить"><i class="icon i-redo" aria-hidden="true"></i></button>
     <button id="importBtn" title="Открыть JSON" aria-label="Открыть JSON"><i class="icon i-folder" aria-hidden="true"></i><span>Открыть JSON</span></button>
@@ -74,6 +75,11 @@
     <label for="projectFiles">Проект целиком</label>
     <input id="projectFiles" type="file" webkitdirectory directory multiple>
     <div id="projectStatus" class="file-status">можно выбрать папку проекта</div>
+  </div>
+
+  <div class="file">
+    <label for="langChoice">Язык интерфейса</label>
+    <select id="langChoice"><option value="ru">Русский</option><option value="en">English</option></select>
   </div>
 
   <div class="file">
@@ -270,10 +276,11 @@
   </dl>
 </dialog>
 
-<script src="editor-core.js?v=4"></script>
-<script src="generated/game-engine.js?v=4"></script>
-<script src="engine-preview.js?v=4"></script>
-<script src="editor.js?v=4"></script>
+<script src="i18n.js?v=5"></script>
+<script src="editor-core.js?v=5"></script>
+<script src="generated/game-engine.js?v=5"></script>
+<script src="engine-preview.js?v=5"></script>
+<script src="editor.js?v=5"></script>
 <nav class="mobile-tabs" aria-label="Панели редактора"><button data-panel="library"><i class="icon i-tiles" aria-hidden="true"></i>Спрайты</button><button class="active" data-panel="canvas"><i class="icon i-draw" aria-hidden="true"></i>Холст</button><button data-panel="settings"><i class="icon i-sliders" aria-hidden="true"></i>Настройки</button></nav>
 </body>
 </html>
