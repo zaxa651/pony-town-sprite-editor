@@ -1,6 +1,7 @@
 """Local editor server. The game directory is read-only; only named assets are exposed.
 
 Another game: python server.py <folder>, or GAME_PROJECT_PATH in the environment or .env.
+Without either it takes ../game or the only game next to the editor, and asks on the first start.
 """
 from argparse import ArgumentParser
 from functools import partial
@@ -17,6 +18,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_GAME = ROOT.parent / 'game'
@@ -30,12 +32,59 @@ STOCK_LOGO = '7c0ab7173052b4e837d8bcf4ca0d33a6f89b1bc218abfe3b4e6d98ff08c8d9d9' 
 TITLES = (('favicons/manifest.json', 'name'), ('public/manifest.json', 'name'), ('package.json', 'name'))
 
 
+def has_sprites(folder):
+    return any((folder / source / 'generated/sprites.ts').is_file() for source in SOURCES)
+
+
+def nearby_games():
+    """Game projects in the folder that holds the editor."""
+    try:
+        return [folder for folder in sorted(ROOT.parent.iterdir()) if folder != ROOT and folder.is_dir() and has_sprites(folder)]
+    except OSError:
+        return []
+
+
 def configured_game():
     value = os.environ.get('GAME_PROJECT_PATH', '').strip()
     if not value and (ROOT / '.env').is_file():
         match = re.search(r'^\s*GAME_PROJECT_PATH\s*=\s*(.+?)\s*$', (ROOT / '.env').read_text(encoding='utf-8-sig'), re.M)
         value = match[1].strip('\'"') if match else ''
-    return (ROOT / value).resolve() if value else DEFAULT_GAME
+    if value:
+        return (ROOT / value).resolve()
+    if not has_sprites(DEFAULT_GAME):
+        found = nearby_games()
+        if len(found) == 1:
+            return found[0]
+    return DEFAULT_GAME
+
+
+def remember_game(folder):
+    """Keep the chosen folder in .env (not in git), where Docker and release builds read it too."""
+    env = ROOT / '.env'
+    lines = env.read_text(encoding='utf-8-sig').splitlines() if env.is_file() else []
+    lines = [line for line in lines if not re.match(r'\s*GAME_PROJECT_PATH\s*=', line)]
+    env.write_text('\n'.join([*lines, f"GAME_PROJECT_PATH='{Path(folder).as_posix()}'"]) + '\n', encoding='utf-8', newline='\n')
+
+
+def ask_game():
+    """First start without a game: ask for its folder in the console."""
+    found = nearby_games()
+    print('\nПапка игры не найдена. / The game folder was not found.')
+    for number, folder in enumerate(found, 1):
+        print(f'  {number}. {folder}')
+    print('Перетащите сюда папку игры или вставьте путь' + (', либо введите номер' if found else '') + '. Enter: выбрать на странице.')
+    print('Drop the game folder here or paste its path' + (', or type a number' if found else '') + '. Enter: choose on the page.')
+    while True:
+        try:
+            answer = input('> ').strip().strip('\'"')
+        except (EOFError, KeyboardInterrupt):
+            return None
+        if not answer:
+            return None
+        folder = found[int(answer) - 1] if answer.isdecimal() and 0 < int(answer) <= len(found) else Path(answer).expanduser().resolve()
+        if has_sprites(folder):
+            return folder
+        print(f'Нет generated/sprites.ts / generated/sprites.ts was not found: {folder}')
 
 
 def use_game(folder):
@@ -130,6 +179,14 @@ class EditorHandler(SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
+    def send_head(self):
+        # .env, .git and other hidden files stay private.
+        target, root = Path(self.translate_path(self.path)).resolve(), Path(self.directory).resolve()
+        if not target.is_relative_to(root) or any(part.startswith('.') for part in target.relative_to(root).parts):
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def send_bytes(self, contents, content_type):
         self.send_response(200)
         self.send_header('Content-Type', content_type)
@@ -200,7 +257,15 @@ def main():
         folder = Path(args.project).resolve()
         if not folder.is_dir():
             parser.error(f'Project folder was not found: {folder}')
+        first = not has_sprites(GAME) and has_sprites(folder)
         use_game(folder)
+        if first:
+            remember_game(folder)
+    elif not has_sprites(GAME) and not (ROOT / 'praca/sprites.ts').is_file() and sys.stdin and sys.stdin.isatty():
+        folder = ask_game()
+        if folder:
+            use_game(folder)
+            remember_game(folder)
     if not ASSETS['sprites.ts'].is_file():
         print(f'generated/sprites.ts was not found in {GAME}. Choose the project folder on the page.', flush=True)
     try:

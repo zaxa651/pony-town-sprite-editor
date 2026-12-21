@@ -13,10 +13,10 @@ An editor for sprites, collisions and game objects for Pony Town and similar pro
 ## Quick start
 
 1. Install Python 3.10 or newer.
-2. Run `start.bat`, or pass it a game folder: `start.bat "D:\Games\My game"`.
+2. Run `start.bat`. The editor finds the game by itself if its folder is next to the editor folder. Otherwise it asks for the path and remembers it. You can also pass the path straight away: `start.bat "D:\Games\My game"`.
 3. The editor opens at `http://127.0.0.1:8080/`.
 
-The editor only reads the game folder. Your settings are saved in the browser, as JSON and as code.
+The game's sprites and atlases are not in this repository: the editor takes them from your game folder, which it only reads. Your settings are saved in the browser, as JSON and as code.
 
 The interface is available in English and Russian. The editor follows your browser's language at first; the `RU` / `EN` button at the top switches it, and your choice is remembered. On a phone, use **Project files and folder → Interface language**. You can also add `?lang=en` to the address.
 
@@ -111,7 +111,7 @@ Each project has its own drafts. The live preview and the list of game objects a
 
 No new npm packages are needed. On start, the server rebuilds `generated/game-engine.js` with Node.js and the game's already installed dependencies. This file contains game code, so it is not in the repository. If the build tools are not available, the last build from this computer is used; without one, sprites, collisions and export still work, but there is no live preview or list of game objects. Restart `start.bat` after changing the game's source code.
 
-By default the server reads sprites from the neighbouring `game` folder: `packages/game-core/src/generated/sprites.ts` and `assets/images/pony*.png`. If the game is not there, it uses the files in `praca`. Loading from `praca` also works through an ordinary static server, and you can choose the files by hand.
+By default the server reads sprites from the neighbouring `game` folder: `packages/game-core/src/generated/sprites.ts` and `assets/images/pony*.png`. If that folder does not exist, it takes the only game next to the editor. If there are several games or none, `start.bat` asks for the path in its window and saves it to `.env` as `GAME_PROJECT_PATH`; that file is not in git. To switch games, change that line. You can also choose the files by hand on the page. Without a game, or on an ordinary static server, your own `praca` folder works with `sprites.ts`, `pony.png`, `pony2.png` and `pony2a.png`; it is not in git either.
 
 For Docker, a VPS and a public HTTPS link through Cloudflare Tunnel, see the [deployment guide](DEPLOYMENT.md) (in Russian). `python scripts/create-release.py` or `build-release.bat` creates a portable release.
 

@@ -1,9 +1,11 @@
+from functools import partial
 import json
 from pathlib import Path
 import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -34,6 +36,47 @@ class ProjectTests(unittest.TestCase):
         for name, values in (('SOURCES', server.SOURCES), ('LOGOS', server.LOGOS), ('ICONS', server.ICONS), ('TITLES', server.TITLES)):
             line = next(x for x in source.splitlines() if x.strip().startswith(f'const {name}='))
             self.assertEqual(json.loads(line.split('=', 1)[1].split(';')[0].replace("'", '"')), json.loads(json.dumps(values)))
+
+    def test_game_is_found_next_to_the_editor_or_asked_once(self):
+        folder = Path(self.temp.name)
+        root = folder / 'editor'
+        root.mkdir()
+        with patch.object(server, 'ROOT', root), patch.object(server, 'DEFAULT_GAME', folder / 'game'), patch.dict('os.environ', {'GAME_PROJECT_PATH': ''}):
+            self.assertEqual(server.configured_game(), folder / 'game')
+            self.write('src/generated/sprites.ts', b'// moon')
+            self.assertEqual(server.configured_game(), self.game)
+            other = folder / 'Другая игра'
+            (other / 'src/ts/generated').mkdir(parents=True)
+            (other / 'src/ts/generated/sprites.ts').write_text('// other', encoding='utf-8')
+            self.assertEqual(server.configured_game(), folder / 'game')
+            with patch('builtins.print'):
+                with patch('builtins.input', side_effect=['nowhere', f'"{other}"']):
+                    self.assertEqual(server.ask_game(), other.resolve())
+                with patch('builtins.input', side_effect=['9', '1']):
+                    self.assertEqual(server.ask_game(), self.game)
+                with patch('builtins.input', side_effect=['']):
+                    self.assertIsNone(server.ask_game())
+            (root / '.env').write_text('EDITOR_PORT=8080\nGAME_PROJECT_PATH=../old\n', encoding='utf-8')
+            server.remember_game(other)
+            self.assertEqual(server.configured_game(), other.resolve())
+            self.assertEqual((root / '.env').read_text(encoding='utf-8').count('GAME_PROJECT_PATH'), 1)
+            self.assertIn('EDITOR_PORT=8080', (root / '.env').read_text(encoding='utf-8'))
+
+    def test_hidden_files_are_not_served(self):
+        self.write('.env', b'TUNNEL_TOKEN=private')
+        self.write('.git/config', b'private')
+        self.write('page.html', b'page')
+        web = ThreadingHTTPServer(('127.0.0.1', 0), partial(server.EditorHandler, directory=str(self.game)))
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        try:
+            address = f'http://127.0.0.1:{web.server_port}/'
+            self.assertEqual(urlopen(address + 'page.html').read(), b'page')
+            for path in ('.env', '%2eenv', '.git/config', '.git/', 'x/../.env', './/.env'):
+                with self.subTest(path=path), self.assertRaises(HTTPError):
+                    urlopen(address + path)
+        finally:
+            web.shutdown()
+            web.server_close()
 
     def test_other_project_is_served_without_files_of_another_game_or_configuration(self):
         self.write('src/ts/generated/sprites.ts', b'// moon')

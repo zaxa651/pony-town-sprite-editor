@@ -12,10 +12,12 @@ import sys
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-GAME = (ROOT / (os.environ.get('GAME_PROJECT_PATH') or '../game')).resolve()
-if GAME != (ROOT.parent / 'game').resolve():
-    # Keep the saved renderer when a release is built for another game.
-    os.environ['ENGINE_OUTPUT'] = str(ROOT / 'generated/projects/release.js')
+sys.path.insert(0, str(ROOT))
+from server import configured_game  # The same game as the local editor, including the path saved in .env.
+
+GAME = configured_game().resolve()
+os.environ['GAME_PROJECT_PATH'] = str(GAME)
+os.environ['ENGINE_OUTPUT'] = str(ROOT / 'generated/projects/release.js')
 
 
 def find_node():

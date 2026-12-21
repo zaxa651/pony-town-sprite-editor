@@ -2042,6 +2042,7 @@ async function tryAutoLoadProject() {
     }catch(e) {console.warn(tr('Не удалось загрузить ')+source.label,e.message);}
   }
   $('sourceState').textContent=tr('Выберите папку проекта в разделе «Файлы» или запустите start.bat.');
+  $('projectFiles').closest('details').open=true;
 }
 
 // Capture drawing gestures before the original selection/drag handlers.
