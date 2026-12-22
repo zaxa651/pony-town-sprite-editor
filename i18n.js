@@ -354,6 +354,7 @@
     '// загрузите файлы':'// load the files',
     'Сохранить JSON':'Save JSON',
     'Управление':'Controls',
+    'Исходный код и лицензия на GitHub':'Source code and license on GitHub',
     'выбор и перемещение':'select and move',
     'рисовать область':'draw an area',
     'подобрать коллизию автоматически':'find a collision automatically',

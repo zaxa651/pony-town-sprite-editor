@@ -290,6 +290,9 @@ pre{margin:0;max-height:300px;overflow:auto;scrollbar-width:thin;padding:10px 12
 .tooltip.show{opacity:1}
 dialog{width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:20px 24px 24px;border:2px solid var(--ridge);background:var(--ink);color:var(--text)}
 dialog::backdrop{background:#151310cc}
+.about{display:flex;flex-wrap:wrap;gap:4px 16px;margin:16px 0 0;color:var(--muted)}
+.about a{color:var(--text);text-underline-offset:3px}
+.about a:hover{color:var(--apple)}
 .dialog-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .dialog-head h2{font-size:30px;color:var(--text)}
 .keys{margin:0;columns:2 320px;column-gap:28px}

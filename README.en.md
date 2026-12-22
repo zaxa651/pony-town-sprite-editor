@@ -8,7 +8,7 @@ An editor for sprites, collisions and game objects for Pony Town and similar pro
 
 **[Watch the full-quality video (43 seconds, MP4)](docs/media/demo.en.mp4)**
 
-[Quick start](#quick-start) · [Features](#features) · [All sprites](#all-sprites) · [Your own project](#your-own-project) · [Shortcuts](#shortcuts) · [Details](#details) · [Art sources](#art-sources)
+[Quick start](#quick-start) · [Features](#features) · [All sprites](#all-sprites) · [Your own project](#your-own-project) · [Shortcuts](#shortcuts) · [Details](#details) · [Art sources](#art-sources) · [License](#license)
 
 ## Quick start
 
@@ -174,3 +174,16 @@ The art in the screenshots and video belongs to its authors and is not part of t
 - **The sprites, ponies and tiles** also come from [scottoss/pixel.horse](https://github.com/scottoss/pixel.horse) and were captured in the ServerTown project. This is Pony Town art under the [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) license: it may not be used commercially without permission. The artists are listed in [docs/media/LICENSE_ART.txt](docs/media/LICENSE_ART.txt).
 
 The images for this README were arranged into sheets and captured in the editor. The sprites themselves were not redrawn.
+
+## License
+
+© 2026 [zaxa651](https://github.com/zaxa651). All rights to the code belong to the author. Full text: [LICENSE.md](LICENSE.md#pony-town-sprite-editor-license-1).
+
+- **You may** use, study, modify and share the editor free of charge.
+- **You may** use it to make your own games, sprites and JSON files, including ones you sell. You keep the rights to them.
+- **You may not**, without the author's written permission, sell the editor or a modified version of it, charge for access to it, show ads in it or build it into a commercial product.
+- **Forks and modified versions** that you share must stay under this same license, with public source code, a description of the changes, the author's name and a link to this repository. If the editor runs on a website, the link to the source must be on that website. Changes you make only for yourself do not have to be published.
+
+The art, fonts and game code belong to other authors and are covered by their own terms: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This means that work containing Pony Town art may not be used commercially without permission from its rights holders.
+
+This is a summary; the terms in [LICENSE.md](LICENSE.md#pony-town-sprite-editor-license-1) are what applies.
