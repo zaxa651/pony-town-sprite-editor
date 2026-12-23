@@ -812,13 +812,15 @@ function hitSprite(wx, wy){
   return wx >= left && wx <= left + w && wy >= top && wy <= top + h;
 }
 
-function handleHit(b,wx,wy){
-  const e = 7 / zoom;
-  const r = [b.x, b.y, b.x + b.w, b.y + b.h];
-  if(Math.abs(wx-r[0]) < e && Math.abs(wy-r[1]) < e) return 'nw';
-  if(Math.abs(wx-r[2]) < e && Math.abs(wy-r[1]) < e) return 'ne';
-  if(Math.abs(wx-r[0]) < e && Math.abs(wy-r[3]) < e) return 'sw';
-  if(Math.abs(wx-r[2]) < e && Math.abs(wy-r[3]) < e) return 'se';
+function handleHit(b,wx,wy,touch=false){
+  // A finger needs more room: the corner is caught further away, but only outside the region.
+  const e = 7 / zoom, far = (touch ? 22 : 7) / zoom;
+  const left = b.x - wx, right = wx - b.x - b.w, top = b.y - wy, bottom = wy - b.y - b.h;
+  const near = d => d > -e && d < far;
+  if(near(left) && near(top)) return 'nw';
+  if(near(right) && near(top)) return 'ne';
+  if(near(left) && near(bottom)) return 'sw';
+  if(near(right) && near(bottom)) return 'se';
   return null;
 }
 
@@ -844,7 +846,7 @@ canvas.addEventListener('pointerdown', e => {
 
   if(e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
-  const b = hitBox(wx, wy);
+  const touch = e.pointerType === 'touch', b = e.region || hitBox(wx, wy, touch);
   if(b && b.id === 'anchor' && !$('lockSprite').checked){
     saveState();
     dragging = { kind:'anchor', ox:Number($('ox').value)||0, oy:Number($('oy').value)||0, sx:wx, sy:wy };
@@ -853,7 +855,7 @@ canvas.addEventListener('pointerdown', e => {
     selectedBox = b?.id || null;
     if(b){
       saveState();
-      const h = handleHit(b, wx, wy);
+      const h = handleHit(b, wx, wy, touch);
       dragging = { kind:h ? 'resize' : 'move', b, h, sx:wx, sy:wy, ox:b.x, oy:b.y, ow:b.w, oh:b.h };
     }else if(!$('lockSprite').checked && hitSprite(wx, wy)){
       saveState();
@@ -1755,10 +1757,10 @@ function drawBox(b,selected) {
   if($('showLabels').checked) regionLabels.push({text:(SHAPE_NAMES[b.type]||b.type)+(b.tall===false?' · low':''),x:rx,y:ry-24,color,selected});
   if(selected) {const [x,y]=worldToScreen(b.x,b.y);ctx.strokeStyle=color;ctx.strokeRect(x,y,b.w*zoom,b.h*zoom);for(const [hx,hy] of [[x,y],[x+b.w*zoom,y],[x,y+b.h*zoom],[x+b.w*zoom,y+b.h*zoom]]) {ctx.fillStyle=uiColor('ink');ctx.fillRect(hx-6,hy-6,12,12);ctx.fillStyle=color;ctx.fillRect(hx-4,hy-4,8,8);}}
 }
-function hitBox(wx,wy) {
+function hitBox(wx,wy,touch=false) {
   if(!$('showRegions').checked) return null;
   const selected=boxes.find(b=>b.id===selectedBox&&b.visible!==false&&!b.locked);
-  if(selected&&handleHit(selected,wx,wy)) return selected;
+  if(selected&&handleHit(selected,wx,wy,touch)) return selected;
   for(let i=boxes.length-1;i>=0;i--) {
     const b=boxes[i];if(b.visible===false||b.locked)continue;
     const rs=EC.collisionTypes.has(b.type)?EC.segments(b):[b];

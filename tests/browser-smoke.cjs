@@ -151,11 +151,17 @@ async function main(){
     await call('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68});await sleep(450);await call('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
     assert.ok(await evaluate('LivePreview.player.x < -45'));assert.equal(await evaluate('LivePreview.player.right'),true);
     // A finger on the canvas is the game's joystick and leaves the regions alone.
-    const spot=await evaluate('(()=>{const r=canvas.getBoundingClientRect();LivePreview.player.x=-70;LivePreview.player.y=60;return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),x0:LivePreview.player.x,boxes:JSON.stringify(boxes)};})()');
+    const spot=await evaluate('(()=>{const r=canvas.getBoundingClientRect();LivePreview.player.x=-70;LivePreview.player.y=60;return {left:r.left,top:r.top,x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),x0:LivePreview.player.x,boxes:JSON.stringify(boxes)};})()');
     await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:spot.x,y:spot.y}]});await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:spot.x-90,y:spot.y}]});await sleep(300);
     assert.deepEqual(await evaluate('[$("stickBase").hidden,$("stickKnob").hidden,LivePreview.player.right]'),[false,false,false]);
     await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     assert.ok(await evaluate(`LivePreview.player.x < ${spot.x0}-5`));assert.deepEqual(await evaluate('[$("stickBase").hidden,$("stickKnob").hidden,JSON.stringify(boxes)]'),[true,true,spot.boxes]);
+    // Double tap on a region: the same finger now drags it; a tap elsewhere lets go.
+    const mark=await evaluate('(()=>{const r=canvas.getBoundingClientRect(),b=boxes.at(-1),p=worldToScreen(b.x+b.w/2,b.y+b.h/2);return {x:p[0]+r.left,y:p[1]+r.top,id:b.id,by:b.y}})()');
+    const touch=(type,...p)=>call('Input.dispatchTouchEvent',{type,touchPoints:p.length?[{x:p[0],y:p[1]}]:[]});
+    await touch('touchStart',mark.x,mark.y);await touch('touchEnd');await touch('touchStart',mark.x,mark.y);await touch('touchMove',mark.x,mark.y+40);await touch('touchEnd');
+    assert.ok(await evaluate(`selectedBox===${JSON.stringify(mark.id)}&&boxes.at(-1).y>${mark.by}`));
+    await sleep(400);await touch('touchStart',spot.left+20,spot.top+20);await touch('touchEnd');assert.equal(await evaluate('selectedBox'),null);
     assert.equal(await evaluate('LivePreview.error'),'');
     // A stale cached script must not be combined with a new page.
     assert.deepEqual(await evaluate(`Promise.all(['editor.js','index.html','game-assets/sprites.ts'].map(u=>fetch(u,{cache:'no-store'}).then(r=>/no-cache|no-store/.test(r.headers.get('cache-control')||''))))`),[true,true,true]);

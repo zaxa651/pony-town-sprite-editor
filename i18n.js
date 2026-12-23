@@ -156,7 +156,7 @@
     'Неподдерживаемое выражение':'Unsupported expression',
     'Мини-карта':'Minimap',
     'Ошибка параметров: ':'Parameter error: ',
-    'Править области':'Edit regions','Ходить персонажем':'Walk',
+    'Двойное нажатие на область — правка, нажатие мимо — снова ходьба':'Double-tap a region to edit it, tap elsewhere to walk again',
     'WASD, стрелки или палец на холсте — движение':'WASD, arrow keys or a finger on the canvas: move',
     'Игровой renderer · {0} спрайтов · {1} источников света':'Game renderer · sprites: {0} · light sources: {1}',
     'анимация':'animation',
