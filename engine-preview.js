@@ -30,7 +30,7 @@
   let spriteCache=new Map(),spriteIdentities=new WeakMap(),paletteIdentities=new WeakMap(),nextIdentity=1;
   const scene=document.createElement('canvas'),field=document.createElement('canvas'),emission=document.createElement('canvas'),reflection=document.createElement('canvas');
   const sceneCtx=scene.getContext('2d'),fieldCtx=field.getContext('2d'),emissionCtx=emission.getContext('2d');
-  const player={x:-52,y:24,blocked:false},keys=new Set();
+  const player={x:-52,y:24,right:null,blocked:false},keys=new Set();
   let ponyInfo=null;
   function baseOptions(){return {height:Number(state.spiderHeight)||48,time:0,sign:{r:Number(state.signRotation)||0,w:parsePlates(state.signWest),e:parsePlates(state.signEast),n:parsePlates(state.signNorth),s:parsePlates(state.signSouth)}};}
   function parsePlates(text){return String(text).split(',').filter(v=>v.trim()!=='').map(v=>Math.max(-1,Math.min(20,parseInt(v,10)||0))).slice(0,5);}
@@ -248,6 +248,8 @@
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;b=y;}
     if(r<0)return null;const out=document.createElement('canvas');out.width=r-l+1;out.height=b-t+1;out.getContext('2d').drawImage(c,-l,-t);return out;
   }
+  // The game mirrors the whole picture; `flipped` only swaps the near and far sides.
+  function drawCharacter(batch,ps,right,options){batch.save();if(right)batch.scale(-1,1);G.drawPony(batch,character(),ps,0,0,{...G.defaultDrawPonyOptions(),flipped:!!right,gameTime:sceneTime*1000,...options});batch.restore();}
   function render(context){
     const data=currentData();if(!data?.sprite)return false;const e=entityFor(data);if(!e)return false;
     const {w,h}=dimensions(),resolution=Math.min(1,1/zoom),rw=Math.ceil(w*resolution),rh=Math.ceil(h*resolution);for(const c of [scene,field,emission]){if(c.width!==rw)c.width=rw;if(c.height!==rh)c.height=rh;}
@@ -260,9 +262,9 @@
     const objectDraw=(target=batch)=>{if(!e.draw)return;target.save();e.draw(target,opts);target.restore();};
     // Like updateEntities: a platform keeps the character out of the water and carries it on the waves.
     const aboard=!state.fly&&EditorCore.onPlatform(data.boxes,player.x,player.y);
-    const ponyDraw=(target=batch)=>{target.save();if(state.mode==='walk')target.translate(player.x,player.y-(state.fly?15:aboard?Math.round(e.z*20):0));G.drawPony(target,character(),ponyState(e,false),0,0,{...G.defaultDrawPonyOptions(),flipped:state.facingRight,shadow:state.shadow,gameTime:sceneTime*1000,swimming:state.water&&!state.fly&&!aboard,headTurned:state.headTurned});target.restore();};
+    const ponyDraw=(target=batch)=>{target.save();if(state.mode==='walk')target.translate(player.x,player.y-(state.fly?15:aboard?Math.round(e.z*20):0));drawCharacter(target,ponyState(e,false),player.right??state.facingRight,{shadow:state.shadow,swimming:state.water&&!state.fly&&!aboard,headTurned:state.headTurned});target.restore();};
     try{
-      if(state.mode==='pony')G.drawPony(batch,character(),ps,0,0,{...G.defaultDrawPonyOptions(),flipped:state.facingRight,shadow:state.shadow,itemScale:Number(state.itemScale)||1,gameTime:sceneTime*1000,outlineMode:state.outline});
+      if(state.mode==='pony')drawCharacter(batch,ps,state.facingRight,{shadow:state.shadow,itemScale:Number(state.itemScale)||1,outlineMode:state.outline});
       else if(state.mode==='bat'){batch.save();if(state.facingRight)batch.scale(-1,1);G.withBatHeldItem(batch,e,sceneTime,Number(state.itemScale)||1,()=>e.draw?.(batch,{...opts,shadowColor:0}));G.drawBat(batch,undefined,0,0,sceneTime,false);batch.restore();}
       else if(state.mode==='walk'&&player.y<0&&!(e.order<0)){ponyDraw();objectDraw();}else {objectDraw();if(state.mode==='walk')ponyDraw();}
       if(state.light&&e.drawLight){if(held)heldTransform(lightBatch,e,ps,()=>e.drawLight(lightBatch,opts));else e.drawLight(lightBatch,opts);}
@@ -275,7 +277,7 @@
       context.save();context.imageSmoothingEnabled=false;context.drawImage(scene,0,0,w,h);context.globalCompositeOperation='screen';context.globalAlpha=.85;context.drawImage(emission,0,0,w,h);context.restore();
       if(state.reflection){
         reflection.width=rw;reflection.height=rh;const rc=reflection.getContext('2d');setWorldTransform(rc,resolution);const rb=new CanvasBatch(rc);rb.paletteRemap=e.__palette;
-        if(state.mode==='pony')G.drawPony(rb,character(),ps,0,0,{...G.defaultDrawPonyOptions(),flipped:state.facingRight,shadow:false,itemScale:Number(state.itemScale)||1,gameTime:sceneTime*1000});
+        if(state.mode==='pony')drawCharacter(rb,ps,state.facingRight,{shadow:false,itemScale:Number(state.itemScale)||1});
         else if(state.mode==='bat'){rb.save();if(state.facingRight)rb.scale(-1,1);G.withBatHeldItem(rb,e,sceneTime,Number(state.itemScale)||1,()=>e.draw?.(rb,{...opts,shadowColor:0,reflectionPass:true}));G.drawBat(rb,undefined,0,0,sceneTime,false);rb.restore();}
         else {objectDraw(rb);if(state.mode==='walk')ponyDraw(rb);}
         context.save();const [,baseY]=worldToScreen(0,0);context.globalAlpha=.18;context.translate(0,baseY*2);context.scale(1,-1);context.drawImage(reflection,0,0,w,h);context.restore();
@@ -290,12 +292,12 @@
   }
   function bounds(){const data=currentData(),e=data&&entityFor(data);if(!e)return null;if(['pony','bat'].includes(state.mode))return {x:-70,y:-90,w:140,h:130};const r=e.bounds||{x:-16,y:-16,w:32,h:32},s=e.__shift||{x:0,y:0};if(state.mode==='walk')return {x:Math.min(r.x,-90),y:Math.min(r.y,-85),w:Math.max(r.w,180),h:Math.max(r.h,135)};return {...r,x:r.x+s.x,y:r.y+s.y};}
   function update(delta){const data=currentData(),e=data&&entityFor(data);if(!e)return;prepare(e,delta);
-    if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);const n=Math.hypot(dx,dy)||1,steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
+    if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);if(dx)player.right=dx>0;const n=Math.hypot(dx,dy)||1,steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
   }
   function tick(now){raf=0;if(!ready)return;const delta=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;if(state.playing)sceneTime+=delta;update(state.playing?delta:0);if($('previewTimeLabel'))$('previewTimeLabel').textContent=sceneTime.toFixed(2)+' s';if(canvas.clientWidth&&canvas.clientHeight)draw();raf=requestAnimationFrame(tick);}
   // Not every game has bats.
   function dropBat(){if(!G.drawBat&&state.mode==='bat')state.mode='object';}
-  function setState(patch,persist=true){Object.assign(state,patch);dropBat();if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
+  function setState(patch,persist=true){Object.assign(state,patch);if('facingRight'in patch)player.right=null;dropBat();if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
   function setProject(data){source=data.engineSource||null;behavior=data.behavior||{};state={...defaults,...data.preview};dropBat();if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}sceneTime=Number(state.time)||0;invalidate();syncControls();}
   function getProject(){return {engineSource:source,behavior,preview:{...state,time:Math.round(sceneTime*1000)/1000}};}
   function clear(){source=null;behavior={};invalidate();syncControls();}
@@ -351,7 +353,7 @@
   function init(){ready=true;if(!G.drawBat){document.querySelector('#previewMode option[value=bat]')?.remove();for(const input of document.querySelectorAll('[data-behavior^="pickable.batGrip"]'))input.closest('label').hidden=true;}lastFrame=performance.now();syncControls();
     document.querySelectorAll('[data-preview]').forEach(input=>{input.addEventListener('input',()=>{const value=input.type==='checkbox'?input.checked:input.type==='number'||input.type==='range'?Number(input.value):input.value;setState({[input.dataset.preview]:value,...(input.dataset.preview==='time'?{playing:false}:{})});if(input.dataset.preview==='mode')fitView();});});
     document.querySelectorAll('[data-behavior]').forEach(input=>{input.addEventListener('change',()=>{const path=input.dataset.behavior;let value=input.type==='checkbox'?input.checked:input.type==='color'?((parseInt(input.value.slice(1),16)*256+255)>>>0):input.value===''?0:Number(input.value);mutateBehavior(path,value);});});
-    $('previewReset')?.addEventListener('click',()=>{setState({time:0});player.x=-52;player.y=24;fitView();});
+    $('previewReset')?.addEventListener('click',()=>{setState({time:0});player.x=-52;player.y=24;player.right=null;fitView();});
     $('previewStep')?.addEventListener('click',()=>setState({time:sceneTime+1/(currentData()?.fps||8),playing:false}));
     $('addPickable')?.addEventListener('click',()=>{mutateBehavior('pickable',(typeof knownPickable==='function'&&knownPickable())||{x:30,y:45,batGrip:null});syncControls();});
     $('addPreviewLight')?.addEventListener('click',()=>{mutateBehavior('light',{enabled:true,color:0xffc36eff,dx:0,dy:0,w:192,h:144});syncControls();});

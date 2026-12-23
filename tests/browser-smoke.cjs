@@ -149,7 +149,7 @@ async function main(){
     await evaluate('LivePreview.setState({halfWalls:true});draw();');assert.equal(await evaluate('LivePreview.error'),'');
     await preset('bench-1');await evaluate('boxes=EditorCore.normalize(LivePreview.snapshot(LivePreview.catalog().find(r=>r.strName==="bench-1"))).boxes;LivePreview.setState({mode:"walk",playing:true});LivePreview.player.x=-60;LivePreview.player.y=0;');
     await call('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68});await sleep(450);await call('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
-    assert.ok(await evaluate('LivePreview.player.x < -45'));
+    assert.ok(await evaluate('LivePreview.player.x < -45'));assert.equal(await evaluate('LivePreview.player.right'),true);
     assert.equal(await evaluate('LivePreview.error'),'');
     // A stale cached script must not be combined with a new page.
     assert.deepEqual(await evaluate(`Promise.all(['editor.js','index.html','game-assets/sprites.ts'].map(u=>fetch(u,{cache:'no-store'}).then(r=>/no-cache|no-store/.test(r.headers.get('cache-control')||''))))`),[true,true,true]);
