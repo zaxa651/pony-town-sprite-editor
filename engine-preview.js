@@ -30,7 +30,7 @@
   let spriteCache=new Map(),spriteIdentities=new WeakMap(),paletteIdentities=new WeakMap(),nextIdentity=1;
   const scene=document.createElement('canvas'),field=document.createElement('canvas'),emission=document.createElement('canvas'),reflection=document.createElement('canvas');
   const sceneCtx=scene.getContext('2d'),fieldCtx=field.getContext('2d'),emissionCtx=emission.getContext('2d');
-  const player={x:-52,y:24,right:null,blocked:false},keys=new Set();let stick=null;
+  const player={x:-52,y:24,right:null,blocked:false},keys=new Set();let stick=null,touchEdits=false;
   let ponyInfo=null;
   function baseOptions(){return {height:Number(state.spiderHeight)||48,time:0,sign:{r:Number(state.signRotation)||0,w:parsePlates(state.signWest),e:parsePlates(state.signEast),n:parsePlates(state.signNorth),s:parsePlates(state.signSouth)}};}
   function parsePlates(text){return String(text).split(',').filter(v=>v.trim()!=='').map(v=>Math.max(-1,Math.min(20,parseInt(v,10)||0))).slice(0,5);}
@@ -292,7 +292,7 @@
   }
   function bounds(){const data=currentData(),e=data&&entityFor(data);if(!e)return null;if(['pony','bat'].includes(state.mode))return {x:-70,y:-90,w:140,h:130};const r=e.bounds||{x:-16,y:-16,w:32,h:32},s=e.__shift||{x:0,y:0};if(state.mode==='walk')return {x:Math.min(r.x,-90),y:Math.min(r.y,-85),w:Math.max(r.w,180),h:Math.max(r.h,135)};return {...r,x:r.x+s.x,y:r.y+s.y};}
   function update(delta){const data=currentData(),e=data&&entityFor(data);if(!e)return;prepare(e,delta);
-    if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);if(!dx&&!dy&&stick)({x:dx,y:dy}=EditorCore.stickVector(stick.x-stick.x0,stick.y-stick.y0));if(dx)player.right=dx>0;const n=Math.max(1,Math.hypot(dx,dy)),steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
+    if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);if(!dx&&!dy&&stick)({x:dx,y:dy}=EditorCore.stickVector(stick.x-stick.x0,stick.y-stick.y0));if(dx)player.right=dx>0;const n=Math.max(1,Math.hypot(dx,dy)),steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);const inside=EditorCore.contains(mask,player.x,player.y);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(inside||!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
   }
   function tick(now){raf=0;if(!ready)return;const delta=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;if(state.playing)sceneTime+=delta;update(state.playing?delta:0);if($('previewTimeLabel'))$('previewTimeLabel').textContent=sceneTime.toFixed(2)+' s';if(canvas.clientWidth&&canvas.clientHeight)draw();raf=requestAnimationFrame(tick);}
   // The joystick of the game: it appears under the finger, only in the walk test.
@@ -301,8 +301,13 @@
     base.hidden=!stick?.moved;knob.hidden=!stick;
     if(stick){base.style.transform=`translate(${stick.x0}px,${stick.y0}px)`;knob.style.transform=`translate(${stick.x}px,${stick.y}px)`;}
   }
+  // In the walk test a finger either moves the character or edits the regions.
+  function syncWalk(){
+    const button=$('touchMode');if(state.mode!=='walk'){touchEdits=false;setStick(null);}
+    if(button){button.hidden=state.mode!=='walk';button.textContent=touchEdits?tr('Ходить персонажем'):tr('Править области');}
+  }
   function touchStick(e){
-    if(e.pointerType!=='touch'||(state.mode!=='walk'&&!stick))return;
+    if(e.pointerType!=='touch'||e.target!==canvas||(!stick&&(state.mode!=='walk'||touchEdits||(typeof editorTool==='string'&&editorTool==='draw'))))return;
     // Above the canvas listeners: a finger moves the character, not the regions.
     e.stopPropagation();e.preventDefault();
     const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -311,8 +316,8 @@
   }
   // Not every game has bats.
   function dropBat(){if(!G.drawBat&&state.mode==='bat')state.mode='object';}
-  function setState(patch,persist=true){Object.assign(state,patch);if('facingRight'in patch)player.right=null;dropBat();if(state.mode!=='walk')setStick(null);if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
-  function setProject(data){source=data.engineSource||null;behavior=data.behavior||{};state={...defaults,...data.preview};dropBat();if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}sceneTime=Number(state.time)||0;invalidate();syncControls();}
+  function setState(patch,persist=true){Object.assign(state,patch);if('facingRight'in patch)player.right=null;dropBat();syncWalk();if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
+  function setProject(data){source=data.engineSource||null;behavior=data.behavior||{};state={...defaults,...data.preview};dropBat();if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}sceneTime=Number(state.time)||0;invalidate();syncControls();syncWalk();}
   function getProject(){return {engineSource:source,behavior,preview:{...state,time:Math.round(sceneTime*1000)/1000}};}
   function clear(){source=null;behavior={};invalidate();syncControls();}
   function setSource(record){source=record.engineSource;behavior=JSON.parse(JSON.stringify(record.behavior||{}));invalidate();}
@@ -374,6 +379,7 @@
     document.addEventListener('keydown',e=>{if(state.mode!=='walk'||e.target.closest('input,textarea,select,[contenteditable=true]'))return;const key=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){keys.add(key);e.preventDefault();e.stopImmediatePropagation();}},true);
     document.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>{keys.clear();setStick(null);});
     for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.parentElement.addEventListener(type,touchStick,true);
+    syncWalk();$('touchMode')?.addEventListener('click',()=>{touchEdits=!touchEdits;syncWalk();});
     raf=requestAnimationFrame(tick);
   }
   global.LivePreview={available:true,thumbnail,catalog,snapshot,spriteInfo,expression,recordFor,primarySetup,create,features,CanvasBatch,render,bounds,getProject,setProject,clear,setSource,setState,syncControls,invalidate,init,exportCode,background:()=>{const k=1-.53*Number(state.night),ink=ui('ink');return `rgb(${[1,3,5].map(i=>Math.round(parseInt(ink.slice(i,i+2),16)*k)).join()})`;},get state(){return state;},get behavior(){return behavior;},get entity(){return entity;},get player(){return player;},get error(){return runtimeError;},get time(){return sceneTime;},get source(){return source;}};
