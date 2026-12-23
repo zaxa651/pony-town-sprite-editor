@@ -101,6 +101,12 @@ def use_game(folder):
     ENGINE = ROOT / 'generated/game-engine.js' if is_default() else ROOT / 'generated/projects' / (hashlib.sha256(str(GAME).lower().encode()).hexdigest()[:12] + '.js')
 
 
+def build_tools(game):
+    """A game with installed build tools: the open one, the configured one or a neighbour."""
+    folders = (game, configured_game(), *nearby_games())
+    return next((folder for folder in folders if (folder / 'node_modules/esbuild/lib/main.js').is_file()), None)
+
+
 def is_default():
     return GAME.resolve() == DEFAULT_GAME.resolve()
 
@@ -148,7 +154,8 @@ def project_response():
 def prepare_engine():
     """Rebuild the adapter from the local game using its existing dependencies."""
     fallback = 'Using the saved game renderer bundle' if ENGINE.is_file() else 'Live preview is off, sprites and collisions still work'
-    if not any((folder / 'node_modules/esbuild/lib/main.js').is_file() for folder in (GAME, DEFAULT_GAME)):
+    tools = build_tools(GAME)
+    if not tools:
         print(f'{fallback} (game build dependencies are unavailable).', flush=True)
         return
     nvm_root = Path(os.environ.get('LOCALAPPDATA', '')) / 'Author Software/nvm/installs'
@@ -158,7 +165,7 @@ def prepare_engine():
         print(f'{fallback} (Node.js is unavailable).', flush=True)
         return
     result = subprocess.run([executable, str(ROOT / 'scripts/build-engine-preview.cjs')], cwd=ROOT,
-                            env={**os.environ, 'GAME_PROJECT_PATH': str(GAME), 'ENGINE_OUTPUT': str(ENGINE)}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
+                            env={**os.environ, 'GAME_PROJECT_PATH': str(GAME), 'GAME_MODULES_PATH': str(tools), 'ENGINE_OUTPUT': str(ENGINE)}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
     print(result.stdout.strip() if result.returncode == 0 else f'Game preview build failed. {fallback}.\n' + result.stderr[-1500:], flush=True)
 

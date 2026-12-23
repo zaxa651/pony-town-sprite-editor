@@ -13,7 +13,7 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from server import configured_game  # The same game as the local editor, including the path saved in .env.
+from server import build_tools, configured_game  # The same game as the local editor, including the path saved in .env.
 
 GAME = configured_game().resolve()
 os.environ['GAME_PROJECT_PATH'] = str(GAME)
@@ -40,8 +40,10 @@ def create_release(version=None, destination=None):
     version = version or datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
         raise ValueError('Version must contain 1-64 letters, digits, dots, dashes or underscores.')
-    if not any((folder / 'node_modules/esbuild/lib/main.js').is_file() for folder in (GAME, ROOT.parent / 'game')):
+    tools = build_tools(GAME)
+    if not tools:
         raise RuntimeError('The game dependencies are missing. Install the game dependencies before building a release.')
+    os.environ['GAME_MODULES_PATH'] = str(tools)
     node = find_node()
     destination = Path(destination or ROOT / 'dist').resolve()
     directory = destination / f'pony-town-sprite-editor-{version}'

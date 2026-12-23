@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
 const defaultGame=path.resolve(root,'../game');
 const game=path.resolve(root,process.env.GAME_PROJECT_PATH||defaultGame);
 // Another game may be opened without its own node_modules.
-const modules=[game,defaultGame].map(folder=>path.join(folder,'node_modules')).filter(folder=>fs.existsSync(folder));
+const modules=[game,process.env.GAME_MODULES_PATH,defaultGame].filter(Boolean).map(folder=>path.join(folder,'node_modules')).filter(folder=>fs.existsSync(folder));
 const load=name=>require(path.join(modules.find(folder=>fs.existsSync(path.join(folder,name)))||path.join(game,'node_modules'),name));
 const esbuild=load('esbuild');
 const ts=load('typescript');

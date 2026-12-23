@@ -99,6 +99,14 @@
   if(typeof module!=='undefined'&&module.exports) {module.exports=api;return;}
 
   /* ---------- Применение на странице ---------- */
+  // Черновики и настройки прежних версий переходят на новые ключи.
+  try {
+    for(const key of Object.keys(localStorage)) {
+      const next=key.replace(/^(?!pony-)[a-z]+-town-(?=collision-editor-v2|editor-)/,'pony-town-sprite-');if(next===key) continue;
+      const value=localStorage.getItem(key);localStorage.removeItem(key);
+      try {localStorage.setItem(next,value);} catch(e) {localStorage.setItem(key,value);}
+    }
+  } catch(e) {/* Хранилище недоступно: сохранение только в JSON. */}
   const cacheKey='pony-town-sprite-editor-theme',choiceKey='pony-town-sprite-editor-style',original={};
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
   let active=null; // {title,logo,icon,colors,pixel}; без colors остаётся «Каменный город», null — проекта нет
