@@ -30,7 +30,7 @@
   let spriteCache=new Map(),spriteIdentities=new WeakMap(),paletteIdentities=new WeakMap(),nextIdentity=1;
   const scene=document.createElement('canvas'),field=document.createElement('canvas'),emission=document.createElement('canvas'),reflection=document.createElement('canvas');
   const sceneCtx=scene.getContext('2d'),fieldCtx=field.getContext('2d'),emissionCtx=emission.getContext('2d');
-  const player={x:-52,y:24,right:null,blocked:false},keys=new Set();
+  const player={x:-52,y:24,right:null,blocked:false},keys=new Set();let stick=null;
   let ponyInfo=null;
   function baseOptions(){return {height:Number(state.spiderHeight)||48,time:0,sign:{r:Number(state.signRotation)||0,w:parsePlates(state.signWest),e:parsePlates(state.signEast),n:parsePlates(state.signNorth),s:parsePlates(state.signSouth)}};}
   function parsePlates(text){return String(text).split(',').filter(v=>v.trim()!=='').map(v=>Math.max(-1,Math.min(20,parseInt(v,10)||0))).slice(0,5);}
@@ -203,7 +203,7 @@
     cx.putImageData(p,0,0);lightTextures.set(color,c);return c;
   }
   function character(){if(!ponyInfo){const info=G.createDefaultPony();info.coatFill='738a96';info.coatOutline='394c58';ponyInfo=G.toPalette(G.syncLockedPonyInfo(info),paletteManager);}return ponyInfo;}
-  function ponyState(e,holding=true){const ps=G.defaultPonyState(),anim=G.ponyAnimations[state.pose]||G.ponyAnimations.stand;ps.animation=state.fly?G.ponyAnimations.fly:state.mode==='walk'&&(keys.size>0)?G.ponyAnimations.trot:anim;ps.animationFrame=Math.floor(sceneTime*(ps.animation.fps||24))%ps.animation.frames.length;ps.headTurned=!!state.headTurned;ps.headTilt=Number(state.headTilt)||0;ps.holding=holding?e:undefined;return ps;}
+  function ponyState(e,holding=true){const ps=G.defaultPonyState(),anim=G.ponyAnimations[state.pose]||G.ponyAnimations.stand;ps.animation=state.fly?G.ponyAnimations.fly:state.mode==='walk'&&(keys.size>0||stick?.moved)?G.ponyAnimations.trot:anim;ps.animationFrame=Math.floor(sceneTime*(ps.animation.fps||24))%ps.animation.frames.length;ps.headTurned=!!state.headTurned;ps.headTilt=Number(state.headTilt)||0;ps.holding=holding?e:undefined;return ps;}
   function drawOptions(){return {...G.interfaces.defaultDrawOptions,gameTime:sceneTime*1000,season:Number(state.season),shadowColor:state.shadow?0x0000004d:0,lightColor:state.light?0xffe1aaff:0x554d44ff,outlineMode:state.outline,outlineColor:0xe2fff0ff};}
   function heldTransform(batch,e,ps,draw){
     if(state.mode==='bat'){batch.save();if(state.facingRight)batch.scale(-1,1);G.withBatHeldItem(batch,e,sceneTime,Number(state.itemScale)||1,draw);batch.restore();return;}
@@ -286,18 +286,32 @@
       if(held&&state.showGrip){let grip;if(state.mode==='bat')grip=G.getBatHeldItemAnchor(sceneTime);else{const head=G.getPonyHeadPosition(ps,0,0),m=G.createHeadTransform(undefined,head.x,head.y,ps),px=e.pickableX||0,py=e.pickableY||0;grip={x:m[0]*px+m[2]*py+m[4],y:m[1]*px+m[3]*py+m[5]};}const [x,y]=worldToScreen(grip.x*(state.facingRight?-1:1),grip.y);context.save();context.strokeStyle=ui('spark');context.beginPath();context.moveTo(x-6,y);context.lineTo(x+6,y);context.moveTo(x,y-6);context.lineTo(x,y+6);context.stroke();context.restore();}
       if(state.showMinimap&&e.minimap){const m=e.minimap,r=m.rect;context.save();context.fillStyle=ui('ink','e8');context.fillRect(16,h-104,116,88);context.fillStyle=colorCss(m.color);context.fillRect(74+r.x*12,h-60+r.y*12,Math.max(2,r.w*12),Math.max(2,r.h*12));context.fillStyle=ui('text');context.font='12px "Golos Text","Segoe UI",sans-serif';context.fillText(tr('Мини-карта'),24,h-86);context.restore();}
       render.lastStats={...batch.stats,lights:lightBatch.stats.lights,glows:glowBatch.stats.sprites,features:features(e),error:runtimeError};
-      if($('runtimeStatus'))$('runtimeStatus').textContent=runtimeError?tr('Ошибка параметров: ')+runtimeError:state.mode==='walk'?(player.blocked?tr('Движение заблокировано'):tr('WASD / стрелки — движение')):tr`Игровой renderer · ${batch.stats.sprites} спрайтов · ${lightBatch.stats.lights} источников света`;
+      if($('runtimeStatus'))$('runtimeStatus').textContent=runtimeError?tr('Ошибка параметров: ')+runtimeError:state.mode==='walk'?(player.blocked?tr('Движение заблокировано'):tr('WASD, стрелки или палец на холсте — движение')):tr`Игровой renderer · ${batch.stats.sprites} спрайтов · ${lightBatch.stats.lights} источников света`;
       return true;
     }catch(error){runtimeError=error.stack||error.message;if($('runtimeStatus'))$('runtimeStatus').textContent=error.message;render.lastStats={error:runtimeError};return false;}
   }
   function bounds(){const data=currentData(),e=data&&entityFor(data);if(!e)return null;if(['pony','bat'].includes(state.mode))return {x:-70,y:-90,w:140,h:130};const r=e.bounds||{x:-16,y:-16,w:32,h:32},s=e.__shift||{x:0,y:0};if(state.mode==='walk')return {x:Math.min(r.x,-90),y:Math.min(r.y,-85),w:Math.max(r.w,180),h:Math.max(r.h,135)};return {...r,x:r.x+s.x,y:r.y+s.y};}
   function update(delta){const data=currentData(),e=data&&entityFor(data);if(!e)return;prepare(e,delta);
-    if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);if(dx)player.right=dx>0;const n=Math.hypot(dx,dy)||1,steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
+    if(state.mode==='walk'){let dx=(keys.has('d')||keys.has('ArrowRight')?1:0)-(keys.has('a')||keys.has('ArrowLeft')?1:0),dy=(keys.has('s')||keys.has('ArrowDown')?1:0)-(keys.has('w')||keys.has('ArrowUp')?1:0);if(!dx&&!dy&&stick)({x:dx,y:dy}=EditorCore.stickVector(stick.x-stick.x0,stick.y-stick.y0));if(dx)player.right=dx>0;const n=Math.max(1,Math.hypot(dx,dy)),steps=Math.max(1,Math.ceil(delta*72)),mask=EditorCore.maskRects(data.boxes,!!state.fly);player.blocked=false;for(let i=0;i<steps;i++){const x=player.x+dx/n*delta*72/steps,y=player.y+dy/n*delta*72/steps;if(!EditorCore.contains(mask,x,y))Object.assign(player,{x,y});else{player.blocked=true;if(!EditorCore.contains(mask,x,player.y))player.x=x;if(!EditorCore.contains(mask,player.x,y))player.y=y;}}}
   }
   function tick(now){raf=0;if(!ready)return;const delta=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;if(state.playing)sceneTime+=delta;update(state.playing?delta:0);if($('previewTimeLabel'))$('previewTimeLabel').textContent=sceneTime.toFixed(2)+' s';if(canvas.clientWidth&&canvas.clientHeight)draw();raf=requestAnimationFrame(tick);}
+  // The joystick of the game: it appears under the finger, only in the walk test.
+  function setStick(next){
+    if(!stick&&!next)return;stick=next;const base=$('stickBase'),knob=$('stickKnob');
+    base.hidden=!stick?.moved;knob.hidden=!stick;
+    if(stick){base.style.transform=`translate(${stick.x0}px,${stick.y0}px)`;knob.style.transform=`translate(${stick.x}px,${stick.y}px)`;}
+  }
+  function touchStick(e){
+    if(e.pointerType!=='touch'||(state.mode!=='walk'&&!stick))return;
+    // Above the canvas listeners: a finger moves the character, not the regions.
+    e.stopPropagation();e.preventDefault();
+    const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    if(e.type==='pointerdown'){if(!stick){setStick({id:e.pointerId,x0:x,y0:y,x,y,moved:false});canvas.setPointerCapture(e.pointerId);}}
+    else if(e.pointerId===stick?.id)setStick(e.type==='pointermove'?{...stick,x,y,moved:stick.moved||Math.hypot(x-stick.x0,y-stick.y0)>15}:null);
+  }
   // Not every game has bats.
   function dropBat(){if(!G.drawBat&&state.mode==='bat')state.mode='object';}
-  function setState(patch,persist=true){Object.assign(state,patch);if('facingRight'in patch)player.right=null;dropBat();if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
+  function setState(patch,persist=true){Object.assign(state,patch);if('facingRight'in patch)player.right=null;dropBat();if(state.mode!=='walk')setStick(null);if('time'in patch){sceneTime=Number(state.time)||0;invalidate();}if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}if(['season','spiderHeight','signRotation','signWest','signEast','signNorth','signSouth','spriteIndex'].some(k=>k in patch))invalidate();document.querySelectorAll('[data-preview]').forEach(input=>{if(document.activeElement===input)return;const value=input.dataset.preview==='time'?sceneTime:state[input.dataset.preview];if(input.type==='checkbox')input.checked=!!value;else input.value=value??'';});if(persist&&typeof scheduleDraft==='function')scheduleDraft();update(0);if(typeof draw==='function')draw();}
   function setProject(data){source=data.engineSource||null;behavior=data.behavior||{};state={...defaults,...data.preview};dropBat();if(wasHalf!==!!state.halfWalls){G.mixins.toggleWalls();wasHalf=!!state.halfWalls;}sceneTime=Number(state.time)||0;invalidate();syncControls();}
   function getProject(){return {engineSource:source,behavior,preview:{...state,time:Math.round(sceneTime*1000)/1000}};}
   function clear(){source=null;behavior={};invalidate();syncControls();}
@@ -358,7 +372,9 @@
     $('addPickable')?.addEventListener('click',()=>{mutateBehavior('pickable',(typeof knownPickable==='function'&&knownPickable())||{x:30,y:45,batGrip:null});syncControls();});
     $('addPreviewLight')?.addEventListener('click',()=>{mutateBehavior('light',{enabled:true,color:0xffc36eff,dx:0,dy:0,w:192,h:144});syncControls();});
     document.addEventListener('keydown',e=>{if(state.mode!=='walk'||e.target.closest('input,textarea,select,[contenteditable=true]'))return;const key=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){keys.add(key);e.preventDefault();e.stopImmediatePropagation();}},true);
-    document.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>keys.clear());raf=requestAnimationFrame(tick);
+    document.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>{keys.clear();setStick(null);});
+    for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.parentElement.addEventListener(type,touchStick,true);
+    raf=requestAnimationFrame(tick);
   }
   global.LivePreview={available:true,thumbnail,catalog,snapshot,spriteInfo,expression,recordFor,primarySetup,create,features,CanvasBatch,render,bounds,getProject,setProject,clear,setSource,setState,syncControls,invalidate,init,exportCode,background:()=>{const k=1-.53*Number(state.night),ink=ui('ink');return `rgb(${[1,3,5].map(i=>Math.round(parseInt(ink.slice(i,i+2),16)*k)).join()})`;},get state(){return state;},get behavior(){return behavior;},get entity(){return entity;},get player(){return player;},get error(){return runtimeError;},get time(){return sceneTime;},get source(){return source;}};
 })(window);

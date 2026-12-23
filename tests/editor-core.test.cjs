@@ -114,3 +114,10 @@ test('a platform keeps the character out of the water, as in worldMap.ts',()=>{
   assert.equal(at(0,0,[]),false);
   assert.equal(at(0,0,[plat,{...plat,x:200}]),false,'the engine keeps the last platform');
 });
+test('the joystick has the dead zone, directions and two speeds of the game',()=>{
+  const v=(x,y)=>{const r=core.stickVector(x,y);return [r.x,r.y].map(n=>Math.round(n*1000)/1000+0);};
+  assert.deepEqual([v(0,0),v(15,0),v(-9,12)],[[0,0],[0,0],[0,0]]);
+  assert.deepEqual([v(16,0),v(57,0),v(58,0),v(300,0)],[[.5,0],[.5,0],[1,0],[1,0]]);
+  assert.deepEqual([v(0,-90),v(0,90),v(-90,4),v(-90,-4)],[[0,-1],[0,1],[-1,0],[-1,0]]);
+  assert.deepEqual([v(80,80),v(-80,-80),v(40,-90)],[[.707,.707],[-.707,-.707],[.447,-.894]]);
+});

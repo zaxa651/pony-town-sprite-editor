@@ -7,9 +7,9 @@
 <link rel="icon" type="image/svg+xml" href="ui/icon.svg">
 <title>Pony Town Sprite Editor</title>
 <link rel="preload" href="ui/fonts/handjet-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="ui/icons.css?v=10">
-<link rel="stylesheet" href="editor.css?v=10">
-<script src="project-theme.js?v=10"></script>
+<link rel="stylesheet" href="ui/icons.css?v=11">
+<link rel="stylesheet" href="editor.css?v=11">
+<script src="project-theme.js?v=11"></script>
 </head>
 
 <body>
@@ -116,7 +116,7 @@
     <label class="chip" title="Закрепить спрайт: снимите, чтобы двигать его мышью"><input id="lockSprite" type="checkbox" checked><i class="icon i-lock" aria-hidden="true"></i><span>Закрепить</span></label>
   </div>
 
-  <div class="stage"><canvas id="canvas" tabindex="0" aria-label="Холст редактора коллизий"></canvas></div>
+  <div class="stage"><canvas id="canvas" tabindex="0" aria-label="Холст редактора коллизий"></canvas><i id="stickBase" aria-hidden="true" hidden></i><i id="stickKnob" aria-hidden="true" hidden></i></div>
 
   <div class="status-bar">
     <div id="coords">X: 0, Y: 0</div>
@@ -277,11 +277,11 @@
   <p class="about"><span>© 2026 zaxa651</span> <a href="https://github.com/zaxa651/pony-town-sprite-editor" target="_blank" rel="noopener">Исходный код и лицензия на GitHub</a></p>
 </dialog>
 
-<script src="i18n.js?v=10"></script>
-<script src="editor-core.js?v=10"></script>
-<script src="generated/game-engine.js?v=10"></script>
-<script src="engine-preview.js?v=10"></script>
-<script src="editor.js?v=10"></script>
+<script src="i18n.js?v=11"></script>
+<script src="editor-core.js?v=11"></script>
+<script src="generated/game-engine.js?v=11"></script>
+<script src="engine-preview.js?v=11"></script>
+<script src="editor.js?v=11"></script>
 <nav class="mobile-tabs" aria-label="Панели редактора"><button data-panel="library"><i class="icon i-tiles" aria-hidden="true"></i>Спрайты</button><button class="active" data-panel="canvas"><i class="icon i-draw" aria-hidden="true"></i>Холст</button><button data-panel="settings"><i class="icon i-sliders" aria-hidden="true"></i>Настройки</button></nav>
 </body>
 </html>

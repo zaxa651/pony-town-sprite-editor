@@ -150,6 +150,12 @@ async function main(){
     await preset('bench-1');await evaluate('boxes=EditorCore.normalize(LivePreview.snapshot(LivePreview.catalog().find(r=>r.strName==="bench-1"))).boxes;LivePreview.setState({mode:"walk",playing:true});LivePreview.player.x=-60;LivePreview.player.y=0;');
     await call('Input.dispatchKeyEvent',{type:'keyDown',key:'d',code:'KeyD',windowsVirtualKeyCode:68});await sleep(450);await call('Input.dispatchKeyEvent',{type:'keyUp',key:'d',code:'KeyD',windowsVirtualKeyCode:68});
     assert.ok(await evaluate('LivePreview.player.x < -45'));assert.equal(await evaluate('LivePreview.player.right'),true);
+    // A finger on the canvas is the game's joystick and leaves the regions alone.
+    const spot=await evaluate('(()=>{const r=canvas.getBoundingClientRect();LivePreview.player.x=-70;LivePreview.player.y=60;return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),x0:LivePreview.player.x,boxes:JSON.stringify(boxes)};})()');
+    await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:spot.x,y:spot.y}]});await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:spot.x-90,y:spot.y}]});await sleep(300);
+    assert.deepEqual(await evaluate('[$("stickBase").hidden,$("stickKnob").hidden,LivePreview.player.right]'),[false,false,false]);
+    await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.ok(await evaluate(`LivePreview.player.x < ${spot.x0}-5`));assert.deepEqual(await evaluate('[$("stickBase").hidden,$("stickKnob").hidden,JSON.stringify(boxes)]'),[true,true,spot.boxes]);
     assert.equal(await evaluate('LivePreview.error'),'');
     // A stale cached script must not be combined with a new page.
     assert.deepEqual(await evaluate(`Promise.all(['editor.js','index.html','game-assets/sprites.ts'].map(u=>fetch(u,{cache:'no-store'}).then(r=>/no-cache|no-store/.test(r.headers.get('cache-control')||''))))`),[true,true,true]);

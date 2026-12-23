@@ -41,6 +41,14 @@
   function onPlatform(boxes,x,y) {
     return contains(boxes.filter(b=>b.type==='walkable').slice(-1),x,y);
   }
+  // touch.ts and movementUtils.ts: a 15 px dead zone, 16 directions, a walk up to half of the 100 px, then a trot.
+  const stickDirs=[[0,-1],[.5,-1],[1,-1],[1,-.5],[1,0],[1,.5],[1,1],[.5,1],[0,1],[-.5,1],[-1,1],[-1,.5],[-1,0],[-1,-.5],[-1,-1],[-.5,-1]];
+  function stickVector(dx,dy) {
+    const distance=Math.hypot(dx,dy);
+    if(distance<=15) return {x:0,y:0};
+    const [x,y]=stickDirs[(Math.round(Math.atan2(dx,-dy)*8/Math.PI)+16)%16],k=((distance-15)/85<.5?.5:1)/Math.hypot(x,y);
+    return {x:x*k,y:y*k};
+  }
   function maskRects(boxes,flying=false) {
     return boxes.flatMap(b=>segments(b)).filter(c=>!flying||c.tall).flatMap(c=> {
       const x=c.x|0,y=c.y|0,w=((x+c.w)|0)-x,h=((y+c.h)|0)-y;
@@ -239,7 +247,7 @@
     if(sample) {const q=sample.extent;return {x:Math.round(e.x+e.w/2-(q.x+q.w/2)),y:e.y+e.h-(q.y+q.h)};}
     const last=e.rows.at(-1);return {x:Math.floor((last[0]+last[1])/2),y:e.y+e.h-1};
   }
-  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,onPlatform,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode,spriteExtent,rectExtent,spriteFamily,findSimilar,contourBoxes,autoCollision,autoAnchor};
+  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,onPlatform,stickVector,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode,spriteExtent,rectExtent,spriteFamily,findSimilar,contourBoxes,autoCollision,autoAnchor};
   if(typeof module!=='undefined') module.exports=api;
   root.EditorCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -129,7 +129,7 @@ The editor uses the game's draw and update functions, its pony and bat rendering
 - Animation, pause, jumping to a moment, single frames, FPS and object states. A torch with `OnOff` changes the state of its fire and light.
 - Coloured light, a glowing sprite, day and night, light radius and shadows. Light falloff follows the formula in the game's `light.glsl`.
 - Seasons, full and half walls, signpost plates, spider height, bobbing on water, reflection, outline and minimap.
-- A background of game tiles and a walk test against your collisions. In the walk test use WASD or the arrow keys; the flight checkbox takes `tall` into account.
+- A background of game tiles and a walk test against your collisions. In the walk test use WASD or the arrow keys, or drag a finger on the canvas on a phone: a joystick appears, as in the game; the flight checkbox takes `tall` into account.
 
 The **Item and light** panel edits the grip and the light source: colour, coordinates and size. These values are included in the JSON and TypeScript. The scene mode and the character's pose are saved for the preview.
 
