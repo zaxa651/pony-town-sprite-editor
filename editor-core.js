@@ -37,6 +37,10 @@
     return out;
   }
   const pony = rounded(-12,-4,25,7,2);
+  // worldMap.ts: a character on the platform stands above the water. The engine keeps the last platform.
+  function onPlatform(boxes,x,y) {
+    return contains(boxes.filter(b=>b.type==='walkable').slice(-1),x,y);
+  }
   function maskRects(boxes,flying=false) {
     return boxes.flatMap(b=>segments(b)).filter(c=>!flying||c.tall).flatMap(c=> {
       const x=c.x|0,y=c.y|0,w=((x+c.w)|0)-x,h=((y+c.h)|0)-y;
@@ -235,7 +239,7 @@
     if(sample) {const q=sample.extent;return {x:Math.round(e.x+e.w/2-(q.x+q.w/2)),y:e.y+e.h-(q.y+q.h)};}
     const last=e.rows.at(-1);return {x:Math.floor((last[0]+last[1])/2),y:e.y+e.h-1};
   }
-  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode,spriteExtent,rectExtent,spriteFamily,findSimilar,contourBoxes,autoCollision,autoAnchor};
+  const api={steps,shapeTypes,collisionTypes,rounded,pony,segments,maskRects,onPlatform,contains,bounds,functionBox,normalize,generate,validate,colliderCode,regionCode,spriteExtent,rectExtent,spriteFamily,findSimilar,contourBoxes,autoCollision,autoAnchor};
   if(typeof module!=='undefined') module.exports=api;
   root.EditorCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

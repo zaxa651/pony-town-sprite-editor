@@ -258,7 +258,9 @@
     drawFloor(batch,w,h);
     batch.paletteRemap=e.__palette;const ps=ponyState(e),held=['pony','bat'].includes(state.mode);
     const objectDraw=(target=batch)=>{if(!e.draw)return;target.save();e.draw(target,opts);target.restore();};
-    const ponyDraw=(target=batch)=>{target.save();if(state.mode==='walk')target.translate(player.x,player.y-(state.fly?15:0));G.drawPony(target,character(),ponyState(e,false),0,0,{...G.defaultDrawPonyOptions(),flipped:state.facingRight,shadow:state.shadow,gameTime:sceneTime*1000,swimming:state.water,headTurned:state.headTurned});target.restore();};
+    // Like updateEntities: a platform keeps the character out of the water and carries it on the waves.
+    const aboard=!state.fly&&EditorCore.onPlatform(data.boxes,player.x,player.y);
+    const ponyDraw=(target=batch)=>{target.save();if(state.mode==='walk')target.translate(player.x,player.y-(state.fly?15:aboard?Math.round(e.z*20):0));G.drawPony(target,character(),ponyState(e,false),0,0,{...G.defaultDrawPonyOptions(),flipped:state.facingRight,shadow:state.shadow,gameTime:sceneTime*1000,swimming:state.water&&!state.fly&&!aboard,headTurned:state.headTurned});target.restore();};
     try{
       if(state.mode==='pony')G.drawPony(batch,character(),ps,0,0,{...G.defaultDrawPonyOptions(),flipped:state.facingRight,shadow:state.shadow,itemScale:Number(state.itemScale)||1,gameTime:sceneTime*1000,outlineMode:state.outline});
       else if(state.mode==='bat'){batch.save();if(state.facingRight)batch.scale(-1,1);G.withBatHeldItem(batch,e,sceneTime,Number(state.itemScale)||1,()=>e.draw?.(batch,{...opts,shadowColor:0}));G.drawBat(batch,undefined,0,0,sceneTime,false);batch.restore();}

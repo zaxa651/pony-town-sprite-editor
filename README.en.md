@@ -137,7 +137,7 @@ The parameters of added mixins are edited in their cards under **Extra game func
 
 ### Collisions
 
-Choose a shape on the right, press **Draw** and drag on the canvas. Move areas with the mouse and resize them by their corners. The **Mask** button shows obstacles expanded by the character's size, as in `region.ts`. `tall` also blocks flight, and `exact` turns the expansion off. A platform marks a walkable surface but does not remove a collision by itself. The tile grid is 32 × 24 pixels.
+Choose a shape on the right, press **Draw** and drag on the canvas. Move areas with the mouse and resize them by their corners. The **Mask** button shows obstacles expanded by the character's size, as in `region.ts`. `tall` also blocks flight, and `exact` turns the expansion off. A platform marks a walkable surface but does not remove a collision by itself. With **On water** turned on, a character in the walk test does not swim while standing on it. The tile grid is 32 × 24 pixels.
 
 **Automatic collision** finds collision shapes and flight blocking. Use the wand button to the left of the canvas, the **Find automatically** button on the **Collisions** tab, or the `A` key. It takes a similar game object as a sample, or the sprite's pixels if there is none. If the sample has a platform or an interaction area, those are added too. A new sprite without areas also gets its (0, 0) point. You can then change the sample, shape and depth; one `Ctrl+Z` undoes the click together with the adjustments. Locked areas do not change. The result is a starting point, so check the depth of the base by eye.
 

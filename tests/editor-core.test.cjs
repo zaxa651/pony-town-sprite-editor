@@ -105,3 +105,12 @@ test('contour collision stays within six integer rectangles',()=>{
   assert.deepEqual(core.validate({...project,boxes:made.colliders}),[]);
   const gaps=extent(Array.from({length:39},(_,i)=>i%2?'....':'XXXX'));assert.ok(core.autoCollision({extent:gaps,contour:true,depth:39}).colliders.length<=6);
 });
+
+test('a platform keeps the character out of the water, as in worldMap.ts',()=>{
+  const plat={type:'walkable',x:-36,y:-6,w:75,h:30},wall={type:'colliderRect',x:100,y:0,w:9,h:9};
+  const at=(x,y,boxes=[plat,wall])=>core.onPlatform(boxes,x,y);
+  assert.deepEqual([at(0,0),at(-36,-6),at(38.9,23.9)],[true,true,true]);
+  assert.deepEqual([at(39,0),at(0,24),at(-37,0),at(104,4)],[false,false,false,false]);
+  assert.equal(at(0,0,[]),false);
+  assert.equal(at(0,0,[plat,{...plat,x:200}]),false,'the engine keeps the last platform');
+});
